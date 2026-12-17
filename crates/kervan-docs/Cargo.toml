@@ -1,0 +1,22 @@
+[package]
+name = "kervan-docs"
+description = "Builds the Kervan documentation website from Markdown."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "kervan-docs"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+comrak = { version = "1.2.0", default-features = false }
+minijinja = { version = "3.1.0", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json.workspace = true
+syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "html", "regex-fancy"] }
+tokio.workspace = true
+toml = "1.2.3"
+tower-http = { version = "0.7.1", features = ["fs", "set-status"] }

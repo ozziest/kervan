@@ -1,0 +1,26 @@
+{% from "partials/logo.html" import wordmark %}
+<header class="site-header">
+  <div class="site-header-inner">
+    <button type="button" class="menu-toggle" data-menu-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+    </button>
+    <a class="brand" href="{{ site.base }}/">{{ wordmark(22) }}</a>
+    <span class="version">v{{ site.version }}</span>
+    <nav class="main-nav" aria-label="Main">
+      {%- for link in site.nav %}
+      <a href="{{ link.url }}">{{ link.label }}</a>
+      {%- endfor %}
+    </nav>
+    <div class="header-spacer"></div>
+    <button type="button" class="search-trigger" data-search-open aria-label="Search the docs">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <span>Search docs…</span>
+      <kbd>⌘K</kbd>
+    </button>
+    {%- if site.github %}
+    <a class="nav-ext" href="{{ site.github }}"><span>GitHub</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg>
+    </a>
+    {%- endif %}
+  </div>
+</header>

@@ -1,0 +1,53 @@
+{
+  "name": "kervan-client",
+  "version": "0.0.2",
+  "description": "The JavaScript and TypeScript client for Kervan APIs: a typed query builder for fields, sort, filters, related rows and pages, and a command that writes the types from the API's OpenAPI document.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./generate": {
+      "types": "./dist/generate/index.d.ts",
+      "default": "./dist/generate/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test 'test/**/*.test.ts'",
+    "test:golden": "sh scripts/golden.sh"
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ozziest/kervan.git",
+    "directory": "kervan-client"
+  },
+  "homepage": "https://usekervan.com",
+  "keywords": [
+    "kervan",
+    "rest",
+    "api-client",
+    "query-builder",
+    "typescript",
+    "openapi"
+  ],
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "bin": {
+    "kervan-client": "./dist/cli.js"
+  }
+}

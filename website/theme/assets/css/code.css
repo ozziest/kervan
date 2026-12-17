@@ -1,0 +1,122 @@
+/* Code blocks written by the build, and the syntax colors syntect's classes map to. */
+
+.code {
+  margin: 28px 0 0;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--grad-border) border-box;
+  box-shadow: 0 0 60px -28px rgba(139, 92, 255, 0.3);
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 6px 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.code-lang {
+  color: var(--dim);
+}
+
+.code-copy {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.code-copy:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.code-copy.done {
+  color: var(--mint);
+}
+
+.code-body {
+  margin: 0;
+  padding: 20px 22px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--body);
+  tab-size: 4;
+}
+
+.code-body code {
+  font: inherit;
+}
+
+/* syntect scopes (ClassStyle::SpacedPrefixed, prefix "s-") */
+.s-comment {
+  color: var(--dim);
+  font-style: italic;
+}
+
+.s-keyword,
+.s-storage {
+  color: var(--pink);
+}
+
+.s-storage.s-type {
+  color: var(--pink);
+}
+
+.s-entity.s-name.s-function,
+.s-support.s-function,
+.s-meta.s-function-call .s-variable.s-function {
+  color: var(--ice);
+}
+
+.s-entity.s-name.s-type,
+.s-entity.s-name.s-struct,
+.s-entity.s-name.s-enum,
+.s-support.s-type,
+.s-entity.s-name.s-impl {
+  color: var(--lavender);
+}
+
+.s-string {
+  color: var(--mint);
+}
+
+.s-constant.s-numeric,
+.s-constant.s-language {
+  color: var(--amber);
+}
+
+.s-constant.s-other,
+.s-support.s-constant {
+  color: var(--sky);
+}
+
+.s-entity.s-name.s-tag {
+  color: var(--pink);
+}
+
+.s-entity.s-other.s-attribute-name {
+  color: var(--ice);
+}
+
+.s-variable.s-parameter {
+  color: var(--text);
+}
+
+.s-punctuation.s-definition.s-comment {
+  color: var(--dim);
+}

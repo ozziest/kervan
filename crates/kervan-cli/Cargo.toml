@@ -1,0 +1,29 @@
+[package]
+name = "kervan-cli"
+description = "The `kervan` command: schema codegen and route listing for Kervan projects."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["rest", "api", "codegen", "cli", "database"]
+categories = ["command-line-utilities", "web-programming::http-server", "development-tools"]
+
+[[bin]]
+name = "kervan"
+path = "src/main.rs"
+
+[features]
+# MySQL 8.0+ / MariaDB 10.6+ (`mysql://`, `mariadb://`).
+mysql = ["kervan/mysql"]
+
+[dependencies]
+kervan.workspace = true
+dotenvy.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+toml = "0.9"
+
+[dev-dependencies]
+tempfile = "3"
+uuid = { workspace = true, features = ["v4"] }

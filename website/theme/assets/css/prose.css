@@ -1,0 +1,226 @@
+/* What Markdown turns into: text, lists, tables, alerts. */
+
+.prose {
+  margin-top: 8px;
+  color: var(--body);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.prose > * + * {
+  margin-top: 20px;
+}
+
+.prose p,
+.prose ul,
+.prose ol {
+  margin-bottom: 0;
+  text-wrap: pretty;
+}
+
+.prose h2,
+.prose h3,
+.prose h4 {
+  position: relative;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.prose h2 {
+  margin: 56px 0 0;
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.prose h3 {
+  margin: 40px 0 0;
+  font-size: 19px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.prose h4 {
+  margin: 28px 0 0;
+  font-size: 16px;
+}
+
+.prose .anchor {
+  position: absolute;
+  left: -24px;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  opacity: 0;
+}
+
+.prose .anchor::before {
+  content: "#";
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.prose h2:hover .anchor,
+.prose h3:hover .anchor,
+.prose .anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose a:not(.anchor) {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--cyan) 55%, transparent);
+  text-underline-offset: 3px;
+}
+
+.prose a:not(.anchor):hover {
+  text-decoration-color: var(--cyan);
+}
+
+.prose strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 22px;
+}
+
+.prose li + li {
+  margin-top: 6px;
+}
+
+.prose li::marker {
+  color: var(--dim);
+}
+
+.prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  color: var(--ice);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+/* A long name in running text breaks at the line end instead of widening the page;
+   in a table it stays whole, because the table scrolls */
+.prose :is(p, li, blockquote, h1, h2, h3, h4) > code {
+  overflow-wrap: anywhere;
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 40px 0;
+}
+
+/* Tables scroll inside their own box on narrow screens */
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.prose th,
+.prose td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.prose th {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  border-bottom-color: var(--line-2);
+}
+
+.prose tr:last-child td {
+  border-bottom: 0;
+}
+
+.prose td:first-child {
+  color: var(--text);
+}
+
+/* Alerts: > [!NOTE], > [!TIP], > [!IMPORTANT] Rule, > [!WARNING], > [!CAUTION] */
+.markdown-alert {
+  position: relative;
+  padding: 16px 20px 16px 52px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.markdown-alert > * + * {
+  margin-top: 8px;
+}
+
+.markdown-alert p {
+  margin: 0;
+}
+
+.markdown-alert::before {
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: 19px;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: var(--alert-icon) center / contain no-repeat;
+  mask: var(--alert-icon) center / contain no-repeat;
+  color: var(--alert-color);
+}
+
+.markdown-alert-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--alert-color);
+}
+
+.markdown-alert-note,
+.markdown-alert-tip {
+  --alert-color: var(--cyan);
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5m0-8h.01'/%3E%3C/svg%3E");
+  border-color: color-mix(in oklab, var(--cyan) 30%, transparent);
+  background: color-mix(in oklab, var(--cyan) 5%, var(--surface));
+}
+
+.markdown-alert-tip {
+  --alert-color: var(--mint);
+  border-color: color-mix(in oklab, var(--mint) 28%, transparent);
+  background: color-mix(in oklab, var(--mint) 4%, var(--surface));
+}
+
+.markdown-alert-important,
+.markdown-alert-caution {
+  --alert-color: var(--pink);
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M12 3 2 20h20Z'/%3E%3Cpath d='M12 10v4m0 3h.01'/%3E%3C/svg%3E");
+  border-color: rgba(255, 79, 216, 0.19);
+  background: linear-gradient(135deg, rgba(255, 79, 216, 0.045), rgba(139, 92, 255, 0.03));
+  box-shadow: 0 0 40px -20px rgba(255, 79, 216, 0.3);
+}
+
+.markdown-alert-warning {
+  --alert-color: var(--amber);
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M12 3 2 20h20Z'/%3E%3Cpath d='M12 10v4m0 3h.01'/%3E%3C/svg%3E");
+  border-color: rgba(255, 198, 109, 0.16);
+  background: rgba(255, 198, 109, 0.025);
+}

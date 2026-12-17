@@ -1,0 +1,23 @@
+[package]
+name = "golden-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = "0.8"
+blake3 = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dotenvy = "0.15"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sea-query = { version = "0.32", features = ["with-chrono", "backend-sqlite", "backend-postgres", "backend-mysql"] }
+sea-query-binder = { version = "0.7", features = ["sqlx-sqlite", "sqlx-postgres", "sqlx-mysql", "with-chrono"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "sqlite", "postgres", "mysql", "chrono", "migrate"] }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Standalone: not a member of the Kervan workspace above.
+[workspace]

@@ -1,0 +1,114 @@
+use axum::http::StatusCode;
+
+use super::shared::{
+    Outcome, Step, check_parents, fillable_detail, parents_steps, present, slot_steps, step, view_steps,
+};
+use crate::context::{BeforeInsert, EndpointInfo, ResourceCtx};
+use crate::endpoints::Insert;
+use crate::error::Halt;
+use crate::form;
+use crate::http::Response;
+
+/// `POST /{path}`
+///
+/// 0. `parents.check`   [Resource::under] → 404
+/// 1. `form.fillable`   body → form, only fillable keys
+/// 2. `form.validate`   rules + column types → 400 `{ errors }`
+///    `form.bind_parent` [Resource::under] form[link] = URL value
+/// 3. `form.references` [.must_exist] → 400 `{ errors }`
+/// 4. `form.timestamps` [.timestamps]
+/// 5. ▸ before_insert   ctx: BeforeInsert
+/// 6. `action.insert`   INSERT .. RETURNING all columns → item
+/// 7. ▸ after_insert    ctx: AfterInsert
+///    `view`            [.view | Resource::view | Api::map_records]
+/// 8. respond 201 with the item; after_commit events are handed to the wrapper
+pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<S>) -> Result<Outcome, Halt> {
+    let table = ctx.endpoint.table;
+
+    let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents, &cfg.common.row_scopes).await?;
+
+    step("form.fillable");
+    let mut form = form::pick(&ctx.req, &cfg.form)?;
+
+    step("form.validate");
+    form::validate(table, cfg.form.rules(), &form, &ctx.req)?;
+
+    if let Some(link) = parent {
+        step("form.bind_parent");
+        form.set(link.column, link.value);
+    }
+
+    if !cfg.references.is_empty() {
+        step("form.references");
+        form::check_references(&ctx.db, &cfg.references, &form).await?;
+    }
+
+    if let Some((created, updated)) = cfg.timestamps {
+        step("form.timestamps");
+        form::stamp(&mut form, &[created, updated]);
+    }
+
+    let ctx = BeforeInsert { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, form };
+    let ctx = cfg.before_insert.run(ctx).await?;
+
+    step("action.insert");
+    let item = ctx.db.insert_row(table, &ctx.form).await?;
+
+    let ctx = cfg.after_insert.run(ctx.into_after(item)).await?;
+
+    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
+    Ok(Outcome {
+        response: super::shared::with_etag(
+            Response::json(StatusCode::CREATED, body),
+            ctx.endpoint.version.as_ref(),
+            ctx.endpoint.table,
+            &ctx.item,
+        ),
+        after_commit: cfg.common.commit_events.defer(&ctx),
+        written: ctx
+            .item
+            .get_named(table.primary_key.name)
+            .cloned()
+            .into_iter()
+            .collect(),
+    })
+}
+
+/// The steps of `insert` for this config, in order.
+pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, _info: &EndpointInfo) -> Vec<Step> {
+    let parents = &cfg.common.parents;
+    let mut steps = parents_steps(parents, &cfg.common.row_scopes);
+    steps.push(Step::new("form.fillable", fillable_detail(&cfg.form)));
+    steps.push(Step::new("form.validate", validate_detail(cfg.form.rules())));
+    if let Some(parent) = parents.last()
+        && let (Some(link), Some(param)) = (parent.link, parent.param)
+    {
+        steps.push(Step::new("form.bind_parent", format!("{} = {{{param}}}", link.qualified())));
+    }
+    if !cfg.references.is_empty() {
+        steps.push(Step::new("form.references", references_detail(&cfg.references)));
+    }
+    if let Some((created, updated)) = cfg.timestamps {
+        steps.push(Step::new("form.timestamps", format!("{}, {}", created.name, updated.name)));
+    }
+    steps.extend(slot_steps(&cfg.before_insert));
+    steps.push(Step::new("action.insert", "INSERT .. RETURNING *"));
+    steps.extend(slot_steps(&cfg.after_insert));
+    steps.extend(view_steps(&cfg.common.presenter));
+    steps
+}
+
+pub(crate) fn references_detail(relations: &[crate::schema::Relation]) -> String {
+    relations
+        .iter()
+        .map(|r| r.describe())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+pub(crate) fn validate_detail(rules: Option<&crate::rules::Rules>) -> String {
+    match rules {
+        Some(rules) if !rules.describe().is_empty() => format!("{} · column types", rules.describe().join(" · ")),
+        _ => "column types".to_string(),
+    }
+}

@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["crates/kervan", "crates/kervan-cli", "crates/kervan-docs", "golden"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.2"
+license = "MIT"
+repository = "https://github.com/ozziest/kervan"
+
+[workspace.dependencies]
+kervan = { path = "crates/kervan", version = "0.0.2" }
+axum = "0.8.9"
+multer = "3"
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+dotenvy = "0.15.7"
+futures = "0.3.34"
+http-body-util = "0.1.5"
+matchit = "0.8.4"
+rust_decimal = "1.43.0"
+sea-query = { version = "1.0.2", features = ["thread-safe", "with-chrono", "with-uuid", "with-json", "with-rust_decimal", "backend-postgres", "backend-sqlite"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "migrate", "tls-rustls-ring-webpki", "sqlite", "postgres", "chrono", "uuid", "json", "rust_decimal"] }
+tokio = { version = "1.54", features = ["full"] }
+tower = { version = "0.5.3", features = ["util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = "1.29.3"
+# `opensearch` feature: HTTP client. TLS is rustls with the ring provider (the one sqlx uses);
+# reqwest's default provider (aws-lc-rs) is not enabled.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+webpki-roots = "1"
+redis = { version = "1.8.4", default-features = false, features = ["tokio-comp", "connection-manager"] }
+
+# Keep target/ small: line numbers for panics and backtraces, no full debug info.
+[profile.dev]
+debug = "line-tables-only"
+# Incremental caches are kept per feature set and never cleaned up by cargo;
+# with the SQLite/PostgreSQL/MySQL test runs they grew to tens of GB.
+incremental = false
+
+[profile.dev.package."*"]
+debug = false

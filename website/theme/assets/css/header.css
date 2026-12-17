@@ -1,0 +1,138 @@
+/* The top bar, shared by every page. */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid rgba(160, 150, 255, 0.12);
+  background: rgba(24, 26, 34, 0.88);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.site-header-inner {
+  max-width: var(--page-max);
+  height: var(--header-h);
+  margin: 0 auto;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+body.docs .site-header-inner {
+  max-width: var(--docs-max);
+  padding: 0 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.version {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line-3);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.main-nav {
+  display: flex;
+  gap: 26px;
+  font-size: 14px;
+}
+
+.main-nav a,
+.nav-ext {
+  color: var(--muted);
+}
+
+.main-nav a:hover,
+.nav-ext:hover {
+  color: var(--text);
+}
+
+.nav-ext {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.header-spacer {
+  flex: 1;
+}
+
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  min-width: 240px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: rgba(30, 32, 41, 0.85);
+  color: var(--dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.search-trigger:hover {
+  border-color: var(--line-3);
+  color: var(--muted);
+}
+
+.search-trigger span {
+  flex: 1;
+  text-align: left;
+}
+
+.menu-toggle {
+  display: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .main-nav {
+    display: none;
+  }
+
+  body.docs .menu-toggle {
+    display: grid;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-header-inner,
+  body.docs .site-header-inner {
+    padding: 0 16px;
+    gap: 14px;
+  }
+
+  .search-trigger {
+    min-width: 0;
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .search-trigger span,
+  .search-trigger kbd,
+  .nav-ext span {
+    display: none;
+  }
+}

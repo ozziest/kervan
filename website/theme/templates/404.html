@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Page not found · {{ site.title }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ site.base }}/assets/css/home.css">{% endblock %}
+{% block body %}
+<main id="main" class="home">
+  <div class="nebula" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"></div>
+  <section class="wrap hero">
+    <p class="eyebrow">404</p>
+    <h1>Lost in <span class="grad">deep space.</span></h1>
+    <p class="hero-lead">This page does not exist. It may have moved, or the link has a typo.</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="{{ site.docs_url }}">Open the docs</a>
+      <button type="button" class="btn-command glass" data-search-open>Search the docs <kbd>⌘K</kbd></button>
+    </div>
+  </section>
+</main>
+{% endblock %}

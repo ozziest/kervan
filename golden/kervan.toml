@@ -1,0 +1,20 @@
+# Settings for the `kervan` CLI (`kervan schema pull`, `kervan schema check`).
+[database]
+url_env = "DATABASE_URL"
+
+[schema]
+out = "src/schema"
+exclude = ["_sqlx_migrations"]
+
+# `kervan migrate new <name>` writes the next file in each folder (LLM.md §5.1).
+[migrations]
+dirs = ["migrations/postgres", "migrations/mysql", "migrations/sqlite"]
+
+# Typed structs (`User`, `UserForm`, ..) in each table file. The names are written here because
+# plural → singular is never guessed.
+[structs]
+auth_sessions = "AuthSession"
+post_tags = "PostTag"
+posts = "Post"
+tags = "Tag"
+users = "User"

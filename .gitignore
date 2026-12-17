@@ -1,0 +1,11 @@
+/target
+*.db
+*.db-shm
+*.db-wal
+.env
+/website/dist
+/golden/uploads
+
+# Local private notes
+docs/
+CLAUDE.local.md

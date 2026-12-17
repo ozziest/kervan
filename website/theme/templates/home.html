@@ -1,0 +1,550 @@
+{% extends "base.html" %}
+{% from "partials/logo.html" import wordmark %}
+{% block title %}{{ site.title }}: Rust APIs your agent writes, in code you can review{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ site.base }}/assets/css/home.css">
+<script src="{{ site.base }}/assets/js/compare.js" defer></script>{% endblock %}
+{% block body %}
+<main id="main" class="home">
+  <div class="nebula" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"></div>
+  <div class="stars-2" aria-hidden="true"></div>
+  <div class="planet" aria-hidden="true"></div>
+
+  <section class="wrap hero">
+    <a class="pill gborder" href="#status">
+      <span class="pill-tag">EARLY MVP</span>
+      <span>Rust · SQLite · PostgreSQL · MySQL · MariaDB · OpenAPI 3.1</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+    </a>
+    <h1>Rust APIs your agent writes, <span class="grad">in code you can review.</span></h1>
+    <p class="hero-lead">Agents now write code faster than anyone can read it. {{ site.title }} keeps the reading short: every REST endpoint over your database is one statement in your code, and what does not make sense does not compile or does not start.</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="{{ site.docs_url }}">Get started
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+      </a>
+      <a class="btn-secondary glass" href="#review">See a review</a>
+      <button type="button" class="btn-command glass" data-copy-text="kervan new my-api" aria-label="Copy the command kervan new my-api">
+        <span><span class="prompt">$</span> kervan new my-api</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>
+      </button>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="window hero-window gborder">
+      <div class="window-bar">
+        <span class="tab-active">src/tables/users.rs</span>
+        <span class="bar-spacer"></span>
+        <span class="bar-count">one statement per endpoint → <span class="tk-e">5 endpoints</span></span>
+      </div>
+      <div class="hero-grid">
+        <div class="scroll">
+<pre><span class="tk-m"> 1</span>  <span class="tk-k">pub fn</span> <span class="tk-f">users</span>(api: &amp;<span class="tk-k">mut</span> <span class="tk-t">Api</span>) {
+<span class="tk-m"> 2</span>      <span class="tk-k">let</span> users = api.<span class="tk-f">resource</span>(<span class="tk-s">"users"</span>, &amp;<span class="tk-c">TABLE</span>);
+<span class="tk-m"> 3</span>  
+<span class="tk-m"> 4</span>      users.<span class="tk-f">insert</span>()
+<span class="tk-m"> 5</span>          .<span class="tk-f">transaction</span>()
+<span class="tk-m"> 6</span>          .<span class="tk-f">middleware</span>(middlewares::<span class="tk-f">signup_limit</span>())
+<span class="tk-m"> 7</span>          .<span class="tk-f">fillable</span>([<span class="tk-c">NAME</span>, <span class="tk-c">AGE</span>, <span class="tk-c">EMAIL</span>])
+<span class="tk-m"> 8</span>          .<span class="tk-f">validation</span>(<span class="tk-f">validation</span>().<span class="tk-f">field</span>(<span class="tk-c">EMAIL</span>, [<span class="tk-f">email</span>()]))
+<span class="tk-m"> 9</span>          .<span class="tk-f">timestamps</span>(<span class="tk-c">CREATED_AT</span>, <span class="tk-c">UPDATED_AT</span>)
+<span class="tk-m">10</span>          .<span class="tk-f">before_insert</span>(email_must_be_unique)
+<span class="tk-m">11</span>          .<span class="tk-f">after_commit_event</span>(send_welcome_email);
+<span class="tk-m">12</span>  
+<span class="tk-m">13</span>      users.<span class="tk-f">paginate</span>(<span class="tk-c">PAGINATE_DEFAULTS</span>).<span class="tk-f">view</span>(<span class="tk-f">public_user</span>());
+<span class="tk-m">14</span>      users.<span class="tk-f">show</span>();
+<span class="tk-m">15</span>      users.<span class="tk-f">update</span>().<span class="tk-f">fillable</span>([<span class="tk-c">NAME</span>, <span class="tk-c">AGE</span>]).<span class="tk-f">touch</span>(<span class="tk-c">UPDATED_AT</span>);
+<span class="tk-m">16</span>      users.<span class="tk-f">delete</span>().<span class="tk-f">with</span>(admin_only)
+<span class="tk-m">17</span>          .<span class="tk-f">before_delete</span>(refuse_if_user_has_posts);
+<span class="tk-m">18</span>  }</pre>
+        </div>
+        <div class="generates">
+          <div class="mono-label">SERVES</div>
+          <div class="routes">
+            <div class="route"><span class="method m-post">POST</span><span class="path">/api/users</span><span class="note">transaction · rate limit · validation · after-commit email</span></div>
+            <div class="route"><span class="method m-get">GET</span><span class="path">/api/users</span><span class="note">paginated · no emails in the list</span></div>
+            <div class="route"><span class="method m-get">GET</span><span class="path">/api/users/{id}</span></div>
+            <div class="route"><span class="method m-put">PUT</span><span class="path">/api/users/{id}</span><span class="note">name and age only · touches updated_at</span></div>
+            <div class="route"><span class="method m-delete">DELETE</span><span class="path">/api/users/{id}</span><span class="note">admins only · not while the user has posts</span></div>
+          </div>
+          <p>A shortened version of <code class="inline-code">golden/src/tables/users.rs</code>, the reference app in the repository. Each line is a step the endpoint runs; nothing runs that is not written here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="review">
+    <div class="section-head">
+      <p class="eyebrow">Code review</p>
+      <h2 class="h2">An agent changed sign-up. <span class="grad">What do you read to approve it?</span></h2>
+      <p class="section-lead">“New users are now readers, and they get a verification email instead of a welcome email.” The diffs are the same size. What differs is what you must read around them to know each line is in the right place.</p>
+    </div>
+    <div class="pair pair-change">
+      <div class="window gborder">
+        <div class="window-bar"><span class="label">KERVAN</span><span class="file">golden/src/tables/users.rs</span><span class="bar-spacer"></span><span class="tk-s">+2</span><span>−1</span><span class="badge bar-note">example change</span></div>
+        <div class="diff grow">
+<div class="diff-line"><span class="ln">  35 </span>     users</div>
+<div class="diff-line"><span class="ln">  36 </span>         .<span class="tk-f">insert</span>()</div>
+<div class="diff-line"><span class="ln">  37 </span>         .<span class="tk-f">transaction</span>()</div>
+<div class="diff-line"><span class="ln">  38 </span>         .<span class="tk-f">middleware</span>(middlewares::signup_limit())</div>
+<div class="diff-line"><span class="ln">  39 </span>         .<span class="tk-f">fillable</span>(FIELDS)</div>
+<div class="diff-line"><span class="ln">  40 </span>         .<span class="tk-f">fillable</span>([EMAIL])</div>
+<div class="diff-line"><span class="ln">  41 </span>         .<span class="tk-f">validation</span>(validation().<span class="tk-f">field</span>(EMAIL, [required(), email(), max(255)]))</div>
+<div class="diff-line"><span class="ln">  42 </span>         .<span class="tk-f">timestamps</span>(CREATED_AT, UPDATED_AT)</div>
+<div class="diff-line"><span class="ln">  43 </span>         .<span class="tk-f">before_insert</span>(normalize_email)</div>
+<div class="diff-line"><span class="ln">  44 </span>         .<span class="tk-f">before_insert</span>(email_must_be_unique)</div>
+<div class="diff-line add"><span class="ln">  45 </span><span class="plus">+</span>        .<span class="tk-f">before_insert</span>(new_users_are_readers)</div>
+<div class="diff-line del"><span class="ln">     </span><span class="minus">-</span>        .<span class="tk-f">after_commit_event</span>(send_welcome_email);</div>
+<div class="diff-line add"><span class="ln">  46 </span><span class="plus">+</span>        .<span class="tk-f">after_commit_event</span>(send_verification_email);</div>
+        </div>
+        <div class="window-foot">Each change is a named step in the list. Their order, the transaction and what runs only after commit are the framework's job, and <code>kervan routes --explain</code> prints them.</div>
+      </div>
+      <div class="window gborder">
+        <div class="window-bar"><span class="label">PLAIN RUST</span><span class="file">comparison/rust/src/tables/users.rs</span><span class="bar-spacer"></span><span class="tk-s">+2</span><span>−1</span><span class="badge bar-note">example change</span></div>
+        <div class="diff grow">
+<div class="diff-line"><span class="ln">  98 </span> <span class="tk-k">async</span> <span class="tk-k">fn</span> sign_up(state: State, req: Req, body: Bytes) -&gt; ApiResult&lt;Response&gt; {</div>
+<div class="diff-line"><span class="ln">  99 </span>     <span class="tk-k">let</span> body = json_body(&amp;body)?;</div>
+<div class="diff-line"><span class="ln"> 100 </span>     state.signup_limit.<span class="tk-f">check</span>(&amp;req)?;</div>
+<div class="diff-line"><span class="ln"> 101 </span>     <span class="tk-k">let</span> <span class="tk-k">mut</span> form = pick(&amp;body, SIGN_UP_FIELDS, req.lang, false)?;</div>
+<div class="diff-line"><span class="ln"> 102 </span>     validate(&amp;USERS, &amp;sign_up_rules(), &amp;form, &amp;form, req.lang)?;</div>
+<div class="diff-line"><span class="ln"> 103 </span>     <span class="tk-k">let</span> at = now();</div>
+<div class="diff-line"><span class="ln"> 104 </span>     form.<span class="tk-f">insert</span>(<span class="tk-s">"created_at"</span>.<span class="tk-f">into</span>(), at.<span class="tk-f">clone</span>().<span class="tk-f">into</span>());</div>
+<div class="diff-line"><span class="ln"> 105 </span>     form.<span class="tk-f">insert</span>(<span class="tk-s">"updated_at"</span>.<span class="tk-f">into</span>(), at.<span class="tk-f">into</span>());</div>
+<div class="diff-line add"><span class="ln"> 106 </span><span class="plus">+</span>    form.<span class="tk-f">insert</span>(<span class="tk-s">"role"</span>.<span class="tk-f">into</span>(), <span class="tk-s">"reader"</span>.<span class="tk-f">into</span>());</div>
+<div class="diff-line"><span class="ln"> 107 </span>     <span class="tk-m">// `Ada@Example.COM` → `ada@example.com`.</span></div>
+<div class="diff-line"><span class="ln"> 108 </span>     <span class="tk-k">let</span> email = form[<span class="tk-s">"email"</span>].<span class="tk-f">as_str</span>().<span class="tk-f">unwrap_or_default</span>().<span class="tk-f">to_lowercase</span>();</div>
+<div class="diff-line"><span class="ln"> 109 </span>     form.<span class="tk-f">insert</span>(<span class="tk-s">"email"</span>.<span class="tk-f">into</span>(), email.<span class="tk-f">clone</span>().<span class="tk-f">into</span>());</div>
+<div class="diff-line"><span class="ln"> 110 </span>     <span class="tk-k">let</span> <span class="tk-k">mut</span> tx = state.db.<span class="tk-f">begin</span>().<span class="tk-k">await</span>?;</div>
+<div class="diff-line"><span class="ln"> 111 </span>     email_must_be_unique(&amp;<span class="tk-k">mut</span> tx.<span class="tk-f">conn</span>(), &amp;email).<span class="tk-k">await</span>?;</div>
+<div class="diff-line"><span class="ln"> 112 </span>     <span class="tk-k">let</span> user = tx.<span class="tk-f">conn</span>().<span class="tk-f">insert</span>(&amp;USERS, &amp;form).<span class="tk-k">await</span>?;</div>
+<div class="diff-line"><span class="ln"> 113 </span>     tx.<span class="tk-f">commit</span>().<span class="tk-k">await</span>?;</div>
+<div class="diff-line"><span class="ln"> 114 </span>     <span class="tk-m">// Mail cannot be undone, so it runs only after the user row is committed.</span></div>
+<div class="diff-line del"><span class="ln">     </span><span class="minus">-</span>    state.mailer.<span class="tk-f">send_welcome</span>(&amp;email).<span class="tk-k">await</span>;</div>
+<div class="diff-line add"><span class="ln"> 115 </span><span class="plus">+</span>    state.mailer.<span class="tk-f">send_verification</span>(&amp;user).<span class="tk-k">await</span>;</div>
+<div class="diff-line"><span class="ln"> 116 </span>     Ok((StatusCode::CREATED, Json(user)).<span class="tk-f">into_response</span>())</div>
+<div class="diff-line"><span class="ln"> 117 </span> }</div>
+        </div>
+        <div class="window-foot">The reviewer reads the whole handler: the role is set after <code>pick</code>, so a client cannot send its own, and before the insert; the mail still goes out only after <code>commit</code>.</div>
+      </div>
+    </div>
+
+    <div class="pair-head">
+      <h3>A new endpoint</h3>
+      <p>An admin-only delete that refuses a user who still has posts. Both sides are the real code: <code class="inline-code">golden/src/tables/users.rs</code> and its plain-Rust copy in <code class="inline-code">comparison/rust</code>.</p>
+    </div>
+    <div class="pair">
+      <div class="window gborder">
+        <div class="window-bar"><span class="label">KERVAN</span><span class="file">golden/src/tables/users.rs</span><span class="bar-spacer"></span><span class="tk-s">+6</span><span>−0</span></div>
+        <div class="diff grow">
+<div class="diff-line"><span class="ln"> 73 </span>         .<span class="tk-f">touch</span>(<span class="tk-c">UPDATED_AT</span>);</div>
+<div class="diff-line"><span class="ln"> 74 </span> </div>
+<div class="diff-line add"><span class="ln"> 75 </span><span class="plus">+</span>    <span class="tk-m">// DELETE /users/{id}: admins only, and never a user who still has posts.</span></div>
+<div class="diff-line add"><span class="ln"> 76 </span><span class="plus">+</span>    users</div>
+<div class="diff-line add"><span class="ln"> 77 </span><span class="plus">+</span>        .<span class="tk-f">delete</span>()</div>
+<div class="diff-line add"><span class="ln"> 78 </span><span class="plus">+</span>        .<span class="tk-f">transaction</span>()</div>
+<div class="diff-line add"><span class="ln"> 79 </span><span class="plus">+</span>        .<span class="tk-f">with</span>(admin_only)</div>
+<div class="diff-line add"><span class="ln"> 80 </span><span class="plus">+</span>        .<span class="tk-f">before_delete</span>(refuse_if_user_has_posts);</div>
+        </div>
+        <div class="window-foot">The whole change a reviewer reads to add an admin-only, transactional delete. <code>kervan routes --explain</code> prints the steps it runs, in order.</div>
+      </div>
+      <div class="window gborder">
+        <div class="window-bar"><span class="label">PLAIN RUST</span><span class="file">comparison/rust/src/tables/users.rs</span><span class="bar-spacer"></span><span class="tk-s">+12</span><span>−0</span></div>
+        <div class="diff grow">
+<div class="diff-line add"><span class="ln"> 94 </span><span class="plus">+</span>api.<span class="tk-f">add</span>(<span class="tk-s">"delete"</span>, <span class="tk-s">"/users/{id}"</span>, delete,</div>
+<div class="diff-line add"><span class="ln"> 95 </span><span class="plus">+</span>    <span class="tk-t">RouteDoc</span> { admin: <span class="tk-k">true</span>, ..<span class="tk-f">item</span>(<span class="tk-s">"Delete a user"</span>, (204, <span class="tk-t">None</span>)) });</div>
+<div class="diff-line"><span class="ln">  ⋮ </span></div>
+<div class="diff-line add"><span class="ln">157 </span><span class="plus">+</span><span class="tk-k">async fn</span> <span class="tk-f">delete</span>(state: <span class="tk-t">State</span>, req: <span class="tk-t">Req</span>, <span class="tk-t">Path</span>(id): <span class="tk-t">Path</span>&lt;<span class="tk-t">String</span>&gt;) -&gt; <span class="tk-t">ApiResult</span>&lt;<span class="tk-t">StatusCode</span>&gt; {</div>
+<div class="diff-line add"><span class="ln">158 </span><span class="plus">+</span>    <span class="tk-f">require_admin</span>(&amp;req, &amp;state)?;</div>
+<div class="diff-line add"><span class="ln">159 </span><span class="plus">+</span>    <span class="tk-k">let mut</span> tx = state.db.<span class="tk-f">begin</span>().<span class="tk-k">await</span>?;</div>
+<div class="diff-line add"><span class="ln">160 </span><span class="plus">+</span>    <span class="tk-k">let</span> user = <span class="tk-f">find_or_404</span>(&amp;<span class="tk-k">mut</span> tx.<span class="tk-f">conn</span>(), &amp;USERS, <span class="tk-f">parse_id</span>(&amp;id)?, <span class="tk-t">None</span>, &amp;|_| {}).<span class="tk-k">await</span>?;</div>
+<div class="diff-line add"><span class="ln">161 </span><span class="plus">+</span>    <span class="tk-k">let</span> id = user[<span class="tk-s">"id"</span>].<span class="tk-f">as_i64</span>().<span class="tk-f">unwrap_or_default</span>();</div>
+<div class="diff-line add"><span class="ln">162 </span><span class="plus">+</span>    <span class="tk-f">refuse_if_user_has_posts</span>(&amp;<span class="tk-k">mut</span> tx.<span class="tk-f">conn</span>(), id).<span class="tk-k">await</span>?;</div>
+<div class="diff-line add"><span class="ln">163 </span><span class="plus">+</span>    tx.<span class="tk-f">conn</span>().<span class="tk-f">delete</span>(&amp;USERS, id).<span class="tk-k">await</span>?;</div>
+<div class="diff-line add"><span class="ln">164 </span><span class="plus">+</span>    tx.<span class="tk-f">commit</span>().<span class="tk-k">await</span>?;</div>
+<div class="diff-line add"><span class="ln">165 </span><span class="plus">+</span>    <span class="tk-t">Ok</span>(<span class="tk-t">StatusCode</span>::NO_CONTENT)</div>
+<div class="diff-line add"><span class="ln">166 </span><span class="plus">+</span>}</div>
+        </div>
+        <div class="window-foot">The same change in axum and sqlx. The reviewer checks by hand that the admin check runs first, that every query uses <code>tx</code>, that <code>commit</code> is called, and that <code>admin: true</code> in the docs matches the check.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="why">
+    <div class="section-head">
+      <p class="eyebrow">Why it stays short</p>
+      <h2 class="h2">Readable. Fails early. <span class="grad">Closed by default.</span></h2>
+      <p class="section-lead">Three properties keep a review short. Each one is checked by the compiler, by the startup checks or by a test, not by the reviewer.</p>
+    </div>
+    <div class="pillars">
+      <div class="pillar">
+        <div class="pillar-text"><span class="num grad">01</span><h3>Readable</h3><p>One statement per endpoint, plain functions, no macros in your code. Any route lists the steps it runs, and a test checks that the list matches what a real request does.</p></div>
+<pre class="proof"><span class="tk-e">$</span> kervan routes --explain <span class="tk-s">"POST /api/users"</span>
+
+  1  <span class="tk-k">▸ middleware</span>     limit_signups
+  2  transaction.open
+  3  form.fillable    <span class="tk-m">name, age, email</span>
+  4  form.validate
+  5  form.timestamps
+  6  <span class="tk-k">▸ before_insert</span>  normalize_email
+  7  <span class="tk-k">▸ before_insert</span>  email_must_be_unique
+  8  action.insert
+  9  transaction.commit
+ 10  <span class="tk-e">▸ after_commit</span>   send_welcome_email</pre>
+      </div>
+      <div class="pillar">
+        <div class="pillar-text"><span class="num grad">02</span><h3>Fails early</h3><p>A wrong column name does not compile. A configuration that cannot work stops the app at startup, with every problem listed at once and how to fix it.</p></div>
+<pre class="proof"><span class="tk-e">$</span> cargo run
+Api::build() found 1 problem(s):
+
+error[KERVAN-E013] users · force_delete
+  force_delete needs soft delete, but this resource has none:
+  `delete` already deletes the row.
+  fix: add `.soft_delete(DELETED_AT)` to the resource,
+       or remove force_delete.</pre>
+      </div>
+      <div class="pillar">
+        <div class="pillar-text"><span class="num grad">03</span><h3>Closed by default</h3><p>Clients filter, sort and include only what you opened on that endpoint. Values are converted to their column type before any SQL runs, and no error repeats what a client sent.</p></div>
+<pre class="proof"><span class="tk-e">$</span> curl <span class="tk-s">"/api/users?sort=email"</span>
+
+400
+{
+  "code": "query.not_enabled",
+  "message": "The `sort` parameter is not enabled on this endpoint.",
+  "params": { "param": "sort" }
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section llm" id="llm">
+    <div class="nebula" aria-hidden="true"></div>
+    <div class="split">
+      <div class="window gborder">
+        <div class="window-bar"><span class="file">LLM.md</span><span class="bar-spacer"></span><span class="badge">In every new project</span></div>
+        <div class="llm-file">
+          <p class="llm-quote">When this file and your memory disagree, <strong>this file wins.</strong></p>
+          <ol class="llm-toc">
+            <li><span class="n">1.</span> Rules</li>
+            <li><span class="n">2.</span> Project layout</li>
+            <li><span class="n">3.</span> Workflow</li>
+            <li><span class="n">4.</span> main.rs, lib.rs, app.rs</li>
+            <li><span class="n">5.</span> Schema</li>
+            <li><span class="n">6.</span> Resources and endpoints</li>
+            <li><span class="n">7.</span> Hooks and events</li>
+            <li><span class="n">8.</span> Forms and validation</li>
+            <li><span class="n">9.</span> Pagination</li>
+            <li><span class="n">10.</span> Errors at a glance</li>
+            <li><span class="n">11.</span> Transactions</li>
+            <li><span class="n">12.</span> Testing</li>
+            <li><span class="n">13.</span> Not implemented yet</li>
+            <li><span class="n">14.</span> Common mistakes</li>
+          </ol>
+        </div>
+      </div>
+      <div>
+        <div class="section-head">
+          <p class="eyebrow">Built for agents</p>
+          <h2 class="h2">Agents read LLM.md. <span class="grad">People read the diff.</span></h2>
+          <p class="section-lead">{{ site.title }} is designed for teams where an LLM writes the first draft. One file teaches it the whole framework, and the compiler catches what it gets wrong.</p>
+        </div>
+        <div class="points">
+          <div class="point"><span class="arrow grad">→</span><h3>The whole framework in one file</h3><p><code class="inline-code">kervan new</code> copies <a href="{{ site.base }}/LLM.md">LLM.md</a> into every project. Its examples are copies of the golden project's code, and a test fails when they differ.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="mcp">
+    <div class="split">
+      <div>
+        <div class="section-head">
+          <p class="eyebrow">MCP</p>
+          <h2 class="h2">Your API, as tools. <span class="grad">Only the ones you name.</span></h2>
+          <p class="section-lead">Claude, VS Code or Cursor can call your routes through MCP. Your API needs no LLM: the model runs in the client. A route becomes a tool only through a line you wrote, and each tool call runs the route as an ordinary HTTP request.</p>
+        </div>
+        <div class="points">
+          <div class="point"><span class="arrow grad">→</span><h3>Profiles set the limits</h3><p>Each profile is one endpoint with its own methods and exclusions. The presets read only, read and add, or do everything.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>Every tool is described</h3><p>The model picks tools by their description, so a tool without one stops the app at startup.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>Nothing is bypassed</h3><p>Your middlewares, rules, cache and rate limits run on every call. With OAuth tokens, a token issued for another service or an expired one is refused.</p></div>
+        </div>
+        <a class="arrow-link" href="{{ site.base }}/docs/api-and-clients/mcp/">MCP in detail
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+      </div>
+      <div class="window gborder">
+        <div class="window-bar"><span class="file">src/mcp.rs · src/tables/tags.rs</span></div>
+        <div class="scroll">
+<pre><span class="tk-m">// one endpoint, GET only: /api/mcp/reader</span>
+<span class="tk-k">const</span> READER: McpProfile = McpProfile::new(<span class="tk-s">"reader"</span>);
+api.mcp_profiles(READER, []);
+
+<span class="tk-m">// a tool, with the description the model reads</span>
+tags.show().mcp(<span class="tk-s">"Shows one tag by its id."</span>);
+
+<span class="tk-m">// never a tool</span>
+tags.delete().no_mcp();
+
+<span class="tk-e">$</span> cargo run -- kervan mcp tools
+POST /api/mcp/reader
+  get_api_tags_id  →  GET /api/tags/{id}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="client">
+    <div class="split">
+      <div>
+        <div class="section-head">
+          <p class="eyebrow">JavaScript client</p>
+          <h2 class="h2">Your frontend knows what is open. <span class="grad">At compile time.</span></h2>
+          <p class="section-lead">kervan-client builds requests in Kervan's query language. One command writes TypeScript types from your endpoint lines, so a field, sort, filter or relation an endpoint does not open is a compile error instead of a 400.</p>
+        </div>
+        <div class="points">
+          <div class="point"><span class="arrow grad">→</span><h3>Types from the endpoint lines</h3><p>Rows, bodies, and per endpoint the fields, sorts, relations and filter operators it allows.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>The server's rules, before sending</h3><p>AND and OR are never mixed on one level, here either; a filter the server would refuse is refused with the same code.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>One error type</h3><p>Every failure has the server's code and status. No dependencies: the platform's fetch.</p></div>
+        </div>
+        <a class="arrow-link" href="{{ site.base }}/docs/api-and-clients/js-client/">The client in detail
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+      </div>
+      <div class="window gborder">
+        <div class="window-bar"><span class="file">web/src/posts.ts</span></div>
+        <div class="scroll">
+<pre><span class="tk-e">$</span> npx kervan-client generate --url $API/openapi.json --out src/api.ts
+
+<span class="tk-k">const</span> api = createClient&lt;Api&gt;({ baseURL: <span class="tk-s">"/api"</span> });
+
+<span class="tk-m">// GET /api/posts?sort=-created_at&amp;q=..&amp;with=author</span>
+<span class="tk-k">const</span> page = <span class="tk-k">await</span> api.resource(<span class="tk-s">"posts"</span>).paginate()
+  .sort(<span class="tk-s">"created_at"</span>, <span class="tk-s">"desc"</span>)
+  .where(<span class="tk-s">"title"</span>, <span class="tk-s">"like"</span>, <span class="tk-s">"*rust*"</span>)
+  .with(<span class="tk-s">"author"</span>);
+
+<span class="tk-m">// compile error: sorting by body is not open</span>
+api.resource(<span class="tk-s">"posts"</span>).paginate().sort(<span class="tk-s">"body"</span>);</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section compare" id="compare">
+    <div class="section-head">
+      <p class="eyebrow">Measured</p>
+      <h2 class="h2">The same API. <span class="grad">A fraction of the code to review.</span></h2>
+      <p class="section-lead">Every line a team writes is a line someone reviews. We rebuilt the golden project twice, in Node.js and in plain Rust, feature for feature. A suite of 175 HTTP requests gets the same responses from all three, on SQLite and on PostgreSQL: the same status codes, bodies, headers and error messages.</p>
+    </div>
+
+    <div class="cmp-stats">
+      <div class="cmp-stat cmp-stat-hero gborder"><span class="cmp-k">Kervan</span><span class="cmp-v grad">472</span><span class="cmp-u">lines to write and review</span></div>
+      <div class="cmp-stat glass"><span class="cmp-k">Node.js</span><span class="cmp-v">2,073</span><span class="cmp-u"><strong>4.4×</strong> as many lines</span></div>
+      <div class="cmp-stat glass"><span class="cmp-k">Rust without Kervan</span><span class="cmp-v">3,078</span><span class="cmp-u"><strong>6.5×</strong> as many lines</span></div>
+    </div>
+
+    <div class="window gborder cmp-window" data-reveal>
+      <div class="window-bar"><span class="label">LINES OF CODE</span><span class="bar-spacer"></span><span class="bar-note">no blank or comment lines</span></div>
+      <div class="cmp-chart">
+        <ul class="cmp-legend">
+          <li><span class="sw s-app" aria-hidden="true"></span>Your API: endpoints, rules, hooks</li>
+          <li><span class="sw s-infra" aria-hidden="true"></span>Infrastructure you also write</li>
+          <li><span class="sw s-gen" aria-hidden="true"></span>Generated schema, not written</li>
+        </ul>
+        <div class="cmp-rows">
+          <div class="cmp-row">
+            <div class="cmp-name"><strong>Kervan</strong><span>golden project</span></div>
+            <svg class="cmp-bar" viewBox="0 0 3100 40" preserveAspectRatio="none" role="img" aria-label="Kervan: 472 lines written by hand"><rect class="seg s-app" x="0" y="0" width="472" height="40"><title>Your API: 472 lines</title></rect><rect class="seg s-gen" x="482" y="0" width="189" height="40"><title>Generated by kervan schema pull: 189 lines, not written by hand</title></rect></svg>
+            <div class="cmp-total"><strong>472</strong><span class="cmp-mult cmp-mult-base">baseline</span></div>
+          </div>
+          <div class="cmp-row">
+            <div class="cmp-name"><strong>Node.js</strong><span>TypeScript · Fastify · Knex</span></div>
+            <svg class="cmp-bar" viewBox="0 0 3100 40" preserveAspectRatio="none" role="img" aria-label="Node.js: 2,073 lines written by hand"><rect class="seg s-app" x="0" y="0" width="795" height="40"><title>Your API: 795 lines</title></rect><rect class="seg s-infra" x="805" y="0" width="1278" height="40"><title>Infrastructure written by hand: 1,278 lines</title></rect></svg>
+            <div class="cmp-total"><strong>2,073</strong><span class="cmp-mult">4.4×</span></div>
+          </div>
+          <div class="cmp-row">
+            <div class="cmp-name"><strong>Rust</strong><span>axum · sqlx · sea-query</span></div>
+            <svg class="cmp-bar" viewBox="0 0 3100 40" preserveAspectRatio="none" role="img" aria-label="Rust: 3,078 lines written by hand"><rect class="seg s-app" x="0" y="0" width="839" height="40"><title>Your API: 839 lines</title></rect><rect class="seg s-infra" x="849" y="0" width="2239" height="40"><title>Infrastructure written by hand: 2,239 lines</title></rect></svg>
+            <div class="cmp-total"><strong>3,078</strong><span class="cmp-mult">6.5×</span></div>
+          </div>
+          <div class="cmp-axis" aria-hidden="true"><span class="t0">0</span><span class="t1">1,000</span><span class="t2">2,000</span><span class="t3">3,000</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="window gborder cmp-ledger" data-reveal>
+      <div class="window-bar"><span class="label">WITHOUT A FRAMEWORK</span><span class="bar-spacer"></span><span class="bar-note">what the other two had to write</span></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">Part</th><th scope="col">Kervan</th><th scope="col">Node.js</th><th scope="col">Rust</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row"><span class="l-name">Query language</span><span class="l-desc"><code class="inline-code">?q</code> filters, sort, fields, pages</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="69"></span><span class="l-num">325</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="100"></span><span class="l-num">471</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Full-text search</span><span class="l-desc">memory engine, OpenSearch, highlight</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="65"></span><span class="l-num">307</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="99"></span><span class="l-num">467</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Validation</span><span class="l-desc">rules, column types, English and Turkish messages</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span><span class="l-desc">Turkish: a 28-line hook in the app</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="44"></span><span class="l-num">207</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="63"></span><span class="l-num">295</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Database layer</span><span class="l-desc">SQLite, PostgreSQL, MySQL; typed rows</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="17"></span><span class="l-num">81</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="63"></span><span class="l-num">299</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">OpenAPI document</span><span class="l-desc">built from the same rules</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="25"></span><span class="l-num">119</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="47"></span><span class="l-num">223</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Errors and requests</span><span class="l-desc">JSON errors, ids, language, plumbing</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="18"></span><span class="l-num">84</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="46"></span><span class="l-num">219</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Includes and views</span><span class="l-desc"><code class="inline-code">?with=</code>, hidden columns</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="23"></span><span class="l-num">106</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="35"></span><span class="l-num">163</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Cache</span><span class="l-desc">scopes, TTL, invalidation on writes</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="lbar l-node" data-w="10"></span><span class="l-num">49</span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="13"></span><span class="l-num">61</span></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="l-name">Rate limit</span><span class="l-desc">429 with Retry-After</span></th>
+              <td class="l-kervan"><span class="builtin">built in</span></td>
+              <td><span class="l-cell"><span class="l-num"><span class="lib">library</span></span></span></td>
+              <td><span class="l-cell"><span class="lbar l-rust" data-w="9"></span><span class="l-num">41</span></span></td>
+            </tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Total</th><td class="l-kervan"><span class="builtin">0</span></td><td><span class="l-num">1,278</span></td><td><span class="l-num">2,239</span></td></tr></tfoot>
+        </table>
+      </div>
+      <div class="window-foot">This is code a reviewer must read and a team must keep correct. In Kervan it is the framework's job, tested once on every database it supports.</div>
+    </div>
+
+    <p class="cmp-note">We wrote all three projects and counted them ourselves: code lines only, without blanks, comments, unit tests or migrations. The Kervan side is a frozen copy of the golden project from 12 December 2026.{% if site.github %} Everything needed to repeat it is in <a href="{{ site.github }}/tree/main/comparison">comparison/</a>.{% endif %} The full method is on <a href="{{ site.base }}/docs/about/how-we-measured/">How we measured</a>.</p>
+  </section>
+
+  <section class="wrap section" id="fit">
+    <div class="section-head">
+      <p class="eyebrow">Who it is for</p>
+      <h2 class="h2">A good fit, <span class="grad">and when it is not.</span></h2>
+      <p class="section-lead">{{ site.title }} is built for APIs that follow the tables, in Rust, where a person reviews what an agent writes. For many projects another tool fits better. This is when we would pick each one.</p>
+    </div>
+    <div class="fit-grid">
+      <div class="fit-card fit-us gborder">
+        <h3>{{ site.title }}</h3>
+        <p class="fit-when">Most endpoints list, show or write rows of one table, with rules around them. The team writes Rust or wants to. Someone reads every change before it ships.</p>
+        <ul>
+          <li>An endpoint exists only if a statement adds it</li>
+          <li>Rules are Rust functions, unit-testable</li>
+          <li>SQLite, PostgreSQL, MySQL, MariaDB</li>
+        </ul>
+      </div>
+      <div class="fit-card glass">
+        <h3>Supabase, PostgREST</h3>
+        <p class="fit-when">You want an API with no server code, on PostgreSQL, and your rules fit in row-level security. Auth, storage and realtime come with it.</p>
+        <p class="fit-vs"><span>{{ site.title }} instead</span> when the rules are application logic you want to read and test as code, or the database is not PostgreSQL.</p>
+      </div>
+      <div class="fit-card glass">
+        <h3>Hasura</h3>
+        <p class="fit-when">Your clients want GraphQL, and permissions per table, role and column are enough.</p>
+        <p class="fit-vs"><span>{{ site.title }} instead</span> when you want REST, with the logic next to the endpoint rather than in a separate service.</p>
+      </div>
+      <div class="fit-card glass">
+        <h3>Plain axum or actix</h3>
+        <p class="fit-when">Most endpoints are workflows, integrations or streams, not reads and writes of a table.</p>
+        <p class="fit-vs"><span>{{ site.title }} instead</span> when most are table operations: the same API in plain Rust was six times the lines to review. {{ site.title }} runs on axum, so the rest can stay custom routes.</p>
+      </div>
+      <div class="fit-card glass">
+        <h3>Loco</h3>
+        <p class="fit-when">You want Rails in Rust: generators, conventions, auth, workers and mailers included.</p>
+        <p class="fit-vs"><span>{{ site.title }} instead</span> when you want no generated controllers and no conventions, only statements a reviewer can read.</p>
+      </div>
+      <div class="fit-card glass">
+        <h3>Laravel, Rails, NestJS</h3>
+        <p class="fit-when">Your team works in PHP, Ruby or TypeScript, or you need a framework that is production-proven today.</p>
+        <p class="fit-vs"><span>{{ site.title }} instead</span> when you want Rust, and no table names or routes derived from class names.</p>
+      </div>
+    </div>
+    <div class="fit-not glass">
+      <h3>Not a fit yet</h3>
+      <p>You need it in production now · you need GraphQL, WebSockets or server-sent events · you need OAuth, two-factor codes or passkeys · you need durable background jobs · nobody reviews the code.</p>
+      <a class="arrow-link" href="{{ site.base }}/docs/getting-started/when-to-use-kervan/">When to use {{ site.title }}, in detail
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap section" id="status">
+    <div class="status gborder">
+      <div class="status-head">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Project status</p>
+        <h2>{{ site.title }} is an early MVP.</h2>
+        <p>Read this before you build anything real on it. Until 0.1 the work is making what exists stable, not adding features.</p>
+        <a class="arrow-link" href="{{ site.base }}/docs/about/status/">What works, what is missing
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+      </div>
+      <dl>
+        <div><dt>Production-ready</dt><dd>Not yet</dd></div>
+        <div><dt>API stability</dt><dd>Will change between versions</dd></div>
+        <div><dt>crates.io</dt><dd>Published, 0.0.x</dd></div>
+        <div><dt>Maintainers</dt><dd>One</dd></div>
+        <div><dt>Security audit</dt><dd>None yet</dd></div>
+        <div><dt>Tested on</dt><dd>SQLite, PostgreSQL, MySQL and MariaDB, every integration test</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <div class="cards-head">
+      <div class="section-head">
+        <p class="eyebrow">Documentation</p>
+        <h2 class="h2">Start building.</h2>
+      </div>
+      <a class="arrow-link" href="{{ site.docs_url }}">All documentation
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+      </a>
+    </div>
+    <div class="cards">
+      {%- for section in nav %}
+      <a class="card glass" href="{{ section.pages[0].url }}">
+        <span class="kicker">{{ section.pages | length }} page{% if section.pages | length != 1 %}s{% endif %}</span>
+        <span class="title">{{ section.title }}</span>
+        <p>{% for item in section.pages %}{{ item.title }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      </a>
+      {%- endfor %}
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <a class="brand" href="{{ site.base }}/">{{ wordmark(18) }}</a>
+      <span class="license">MIT License</span>
+      <span class="header-spacer"></span>
+      <nav aria-label="Footer">
+        <a href="{{ site.docs_url }}">Docs</a>
+        <a href="{{ site.base }}/LLM.md">LLM.md</a>
+        {%- if site.github %}<a href="{{ site.github }}">GitHub</a>{% endif %}
+      </nav>
+    </div>
+  </footer>
+</main>
+{% endblock %}

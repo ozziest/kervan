@@ -1,0 +1,29 @@
+[package]
+name = "golden"
+description = "The reference Kervan project. LLMs and humans copy patterns from here."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# MySQL / MariaDB (`mysql://` in DATABASE_URL).
+mysql = ["kervan/mysql", "kervan-cli/mysql"]
+
+[dependencies]
+# `opensearch`: the search engine `main` connects to when SEARCH_URL is set.
+kervan = { workspace = true, features = ["opensearch"] }
+dotenvy.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tower-http = { version = "0.7.1", features = ["cors", "compression-gzip", "compression-br", "timeout", "request-id", "set-header", "trace", "util"] }
+uuid = { workspace = true, features = ["v4"] }
+http = "1"
+
+[dev-dependencies]
+jsonschema = { version = "0.64", default-features = false }
+kervan-cli = { path = "../crates/kervan-cli" }
+serde_json.workspace = true
+tempfile = "3"
+uuid = { workspace = true, features = ["v4"] }

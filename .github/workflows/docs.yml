@@ -1,0 +1,52 @@
+# Builds website/ with kervan-docs and publishes it to GitHub Pages:
+# https://usekervan.com
+#
+# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions", and
+# Custom domain: usekervan.com.
+
+name: Docs website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Nothing more than reading the code, unless a job asks for it.
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits instead of cancelling a deploy halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Only the main repository publishes the site; forks and mirrors skip it.
+    if: github.repository == 'ozziest/kervan'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build the site
+        # Fails on a broken link, a missing golden region or bad front matter.
+        run: cargo run --locked -p kervan-docs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

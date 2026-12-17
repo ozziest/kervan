@@ -1,0 +1,76 @@
+[package]
+name = "kervan"
+description = "Kervan: an explicit, composable REST API framework on top of your database schema."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["rest", "api", "framework", "web", "database"]
+categories = ["web-programming::http-server", "database"]
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+multer.workspace = true
+regex.workspace = true
+futures.workspace = true
+http-body-util.workspace = true
+matchit.workspace = true
+rust_decimal.workspace = true
+sea-query.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+# Cache keys: a keyed hash, so a store never holds cookies, tokens or addresses in clear.
+blake3 = "1"
+getrandom = "0.3"
+# Auth: password hashes (argon2id) and token text (base64url).
+argon2 = "0.6"
+base64 = "0.22"
+# Auth, feature `jwt`: JSON Web Tokens. Pure Rust crypto (no C build).
+jsonwebtoken = { version = "12", optional = true, features = ["rust_crypto"] }
+redis = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }
+opentelemetry = { version = "0.33", optional = true, default-features = false, features = ["trace", "metrics"] }
+opentelemetry_sdk = { version = "0.33", optional = true, default-features = false, features = ["trace", "metrics"] }
+opentelemetry-otlp = { version = "0.33", optional = true, default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace", "metrics"] }
+tracing-opentelemetry = { version = "0.34", optional = true, default-features = false }
+
+[features]
+# `RedisStore`: a cache and rate limit store shared by every server process.
+redis = ["dep:redis"]
+# MySQL 8.0+ and MariaDB 10.6+ (`mysql://` URLs).
+# TLS (rustls) is always on (workspace sqlx). MySQL 8's default login needs it; the other way
+# (RSA) uses a crate with a known timing weakness and is not enabled.
+mysql = ["sqlx/mysql", "sea-query/backend-mysql"]
+# `OpenSearch`: the search engine for `SearchIndex` (HTTP, TLS with rustls).
+opensearch = ["dep:reqwest", "dep:rustls", "dep:webpki-roots"]
+# Auth guards with JSON Web Tokens (`Guard::jwt`): HS256, EdDSA and ES256 sign and verify; RS256
+# only verifies (tokens from another service).
+jwt = ["dep:jsonwebtoken"]
+# `kervan::otel::init(..)`: traces (request, SQL) and metrics to an OpenTelemetry collector over
+# OTLP/HTTP.
+otel = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp", "dep:tracing-opentelemetry"]
+# `JwtKeys::jwks(url)`: the keys of another service (Auth0, Clerk, Keycloak...), fetched over HTTPS.
+jwks = ["jwt", "dep:reqwest", "dep:rustls", "dep:webpki-roots"]
+
+[dev-dependencies]
+futures.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+redis.workspace = true
+tempfile = "3"
+sqlx.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+jsonschema = { version = "0.64", default-features = false }
+sha2 = "0.11"
+base64 = "0.22"

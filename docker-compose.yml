@@ -1,0 +1,20 @@
+# PostgreSQL for integration tests and the golden app.
+# Start:  docker compose up -d
+# Tests read KERVAN_TEST_POSTGRES_URL (default below).
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: kervan
+      POSTGRES_PASSWORD: kervan
+      POSTGRES_DB: kervan
+    # TLS on, with the image's self-signed certificate, so the tests cover `sslmode=require`.
+    command:
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem
+      - -c
+      - ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
+    ports:
+      - "55432:5432"

@@ -1,0 +1,20 @@
+# Site settings. Page content lives in content/; the look lives in theme/.
+
+title = "Kervan"
+description = "Rust APIs your agent writes, in code you can review: every REST endpoint over your database is one statement in your code."
+
+# The repository URL. Leave it empty to hide the GitHub links.
+github = "https://github.com/ozziest/kervan"
+
+# The folder the site is served from. The site lives at the root of https://usekervan.com, so
+# this is empty. Set it (for example "/kervan") when the site is served from a subfolder.
+base_path = ""
+
+# Header links: a content file, or a site path.
+nav = [
+  { label = "Docs", href = "01-getting-started/01-introduction.md" },
+  { label = "Querying", href = "02-core-concepts/03-querying.md" },
+  { label = "Hooks", href = "03-business-logic/01-hooks-and-events.md" },
+  { label = "Errors", href = "05-api-and-clients/03-errors.md" },
+  { label = "LLM.md", href = "/LLM.md" },
+]
