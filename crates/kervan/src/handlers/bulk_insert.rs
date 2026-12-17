@@ -12,6 +12,7 @@ use crate::error::Halt;
 use crate::form;
 use crate::http::{Request, Response};
 use crate::parents::ParentLink;
+use crate::policy::{Action, with_param};
 use crate::record::Record;
 
 /// `POST /{path}/bulk` `{"items": [{..}, ..]}`, always in one transaction.
@@ -44,7 +45,7 @@ pub async fn bulk_insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bu
     let mut ready: Vec<(Request, Record)> = Vec::with_capacity(items.len());
     for (index, item) in items.into_iter().enumerate() {
         let req = ctx.req.clone().with_body(item);
-        let checked = check_item(&ctx, cfg, &req, parent.as_ref()).await;
+        let checked = check_item(&ctx, cfg, &req, parent.as_ref(), index).await;
         if let Some(form) = errors.keep(index.to_string(), checked)? {
             ready.push((req, form));
         }
@@ -79,9 +80,16 @@ async fn check_item<S: Send + Sync + 'static>(
     cfg: &BulkInsert<S>,
     req: &Request,
     parent: Option<&ParentLink>,
+    index: usize,
 ) -> Result<Record, Halt> {
     step("form.fillable");
     let mut form = form::pick(req, &cfg.form)?;
+
+    cfg.common
+        .policies
+        .authorize(ctx.endpoint.table.name, req, &ctx.db, Action::Create, None, &form)
+        .await
+        .map_err(|halt| with_param(halt, "item", index))?;
 
     step("form.validate");
     form::validate(ctx.endpoint.table, cfg.form.rules(), &form, req)?;
@@ -104,11 +112,12 @@ async fn check_item<S: Send + Sync + 'static>(
 }
 
 /// The steps of `bulk_insert` for this config, for one item (each item repeats them).
-pub fn describe_bulk_insert<S: Send + Sync + 'static>(cfg: &BulkInsert<S>, _info: &EndpointInfo) -> Vec<Step> {
+pub fn describe_bulk_insert<S: Send + Sync + 'static>(cfg: &BulkInsert<S>, info: &EndpointInfo) -> Vec<Step> {
     let parents = &cfg.common.parents;
     let mut steps = parents_steps(parents, &cfg.common.row_scopes);
     steps.push(Step::new("bulk.items", limit_detail("items", &cfg.limit)));
     steps.push(Step::new("form.fillable", fillable_detail(&cfg.form)));
+    steps.extend(cfg.common.policies.steps(info.table.name, Action::Create));
     steps.push(Step::new(
         "form.validate",
         format!("{} · every item before any write", validate_detail(cfg.form.rules())),

@@ -114,5 +114,18 @@ export async function examples() {
     }
   }
   // docs:end client_errors
-  return [post, found, mine, users, deleted];
+
+  // docs:start client_policy
+  // `GET /users/{id}` has `.can([Action::Update])`: each answer says whether the caller may edit it.
+  const user = await api.resource("users").show(7); // GET /api/users/7
+  const showEditButton: boolean = user._can.update;
+  try {
+    await api.resource("users").patch(7, { name: "Ada L." }); // PATCH /api/users/7
+  } catch (error) {
+    if (isKervanError(error, "authorization.denied")) {
+      error.params["reason"]; // "user.not_self": the policy refused; `params.action`, `params.column`
+    }
+  }
+  // docs:end client_policy
+  return [post, found, mine, users, deleted, showEditButton];
 }

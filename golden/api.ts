@@ -320,7 +320,11 @@ export type Api = {
       row: Schemas["users"];
     };
     show: {
-      row: Schemas["users.with_posts"];
+      row: Schemas["users.with_posts"] & {
+        _can: {
+          update: boolean;
+        };
+      };
       fields: never;
       sort: never;
       with: "posts";

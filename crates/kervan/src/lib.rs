@@ -43,6 +43,7 @@ pub(crate) mod openapi;
 #[cfg(feature = "otel")]
 pub mod otel;
 pub mod parents;
+pub mod policy;
 pub mod prelude;
 pub mod query;
 pub mod rate_limit;

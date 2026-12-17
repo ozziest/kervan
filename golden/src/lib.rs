@@ -43,6 +43,7 @@ pub fn build(
 
     auth::sessions(&mut api); // /api/auth/..: sign-in with a session cookie (src/auth.rs)
     auth::api_keys(&mut api); // /api/keys/..: API keys for scripts
+    api.actor(auth::load_caller); // who is asking, once per request, for the policies (src/auth.rs)
     tables::users(&mut api); // /api/users
     tables::posts(&mut api); // /api/posts
     tables::user_posts(&mut api); // /api/users/{user_id}/posts

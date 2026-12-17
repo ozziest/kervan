@@ -3,7 +3,7 @@
 use kervan::prelude::*;
 use kervan::rules::{between, email, integer, max, min, required};
 
-use crate::app::{AfterInsert, Api, BeforeDelete, BeforeInsert};
+use crate::app::{AfterInsert, Api, BeforeDelete, BeforeInsert, Policy, PolicyCtx};
 use kervan::schema::Relation;
 
 use crate::middlewares;
@@ -27,8 +27,30 @@ fn validation() -> Rules {
 }
 // docs:end users_validation
 
+// docs:start users_policy
+/// Who may write a user row. Sign-up is open (the bulk import has `admin_only`); a user changes
+/// their own row and an admin any row; DELETE has the `admin_only` middleware, so its rule lets
+/// through whoever reaches it.
+pub fn policy() -> Policy {
+    Policy::new(&TABLE)
+        .create(Policy::allow)
+        .update(self_or_admin)
+        .delete(Policy::allow)
+}
+
+/// The caller's own row, or any row for an admin. A visitor is a 401 (`ctx.actor()?`).
+pub async fn self_or_admin(ctx: PolicyCtx) -> PolicyResult {
+    let me = ctx.actor()?;
+    if me.admin || me.user_id.as_ref() == ctx.item()?.get(ID) {
+        return Ok(());
+    }
+    Err(Deny::because("user.not_self").into())
+}
+// docs:end users_policy
+
 // docs:start users_resource
 pub fn users(api: &mut Api) {
+    api.policy(policy()); // every write on `users` below, and in other files, runs it
     let users = api.resource("users", &TABLE);
 
     // POST /users: sign up.
@@ -70,6 +92,7 @@ pub fn users(api: &mut Api) {
         .show()
         .middleware(middlewares::notice_admin)
         .middleware(kervan::auth::optional("auth"))
+        .can([Action::Update]) // each answer has `_can.update`: may the caller edit this user?
         .include_spec(
             Include::new(POSTS, View::new(&posts::TABLE).hide([posts::BODY]))
                 .order_by([desc(posts::CREATED_AT)])
@@ -77,14 +100,17 @@ pub fn users(api: &mut Api) {
         );
     // docs:end user_posts_include
 
-    // PUT and PATCH /users/{id}. PATCH rules see the stored row with the sent fields on top.
+    // PUT and PATCH /users/{id}: the user themselves or an admin (`self_or_admin`). PATCH rules
+    // see the stored row with the sent fields on top.
     users
         .update()
+        .middleware(kervan::auth::optional("auth"))
         .fillable(FIELDS)
         .validation(validation())
         .touch(UPDATED_AT);
     users
         .patch()
+        .middleware(kervan::auth::optional("auth"))
         .fillable(FIELDS)
         .validation(validation())
         .touch(UPDATED_AT);

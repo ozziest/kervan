@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, base_query, check_parents, include_steps, load_includes, parents_steps,
-    present_all, scope_query, slot_steps, step, view_steps,
+    Deleted, Outcome, Step, attach_can, base_detail, base_query, can_answers, can_steps, check_parents, include_steps,
+    load_includes, parents_steps, present_all, scope_query, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, ListQuery, ResourceCtx};
 use crate::endpoints::Paginate;
@@ -74,7 +74,17 @@ pub async fn paginate<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Pagin
     let ctx = cfg.after_query.run(ctx.into_result(result)).await?;
 
     let fields = ctx.conditions.fields.as_deref();
-    let data = present_all(&cfg.common.presenter, &ctx.result.data, &ctx.req, fields)?;
+    let answers = can_answers(
+        &cfg.common.policies,
+        &cfg.common.can,
+        ctx.endpoint.table.name,
+        &ctx.req,
+        &ctx.db,
+        &ctx.result.data,
+    )
+    .await?;
+    let mut data = present_all(&cfg.common.presenter, &ctx.result.data, &ctx.req, fields)?;
+    attach_can(&mut data, answers);
     let page = Page { data, ..ctx.result.clone() };
     Ok(Outcome {
         response: Response::json(StatusCode::OK, page.to_json()),
@@ -110,6 +120,7 @@ pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>, info: &End
     ));
     steps.extend(include_steps(&cfg.query));
     steps.extend(slot_steps(&cfg.after_query));
+    steps.extend(can_steps(&cfg.common.can));
     steps.extend(view_steps(&cfg.common.presenter));
     steps
 }

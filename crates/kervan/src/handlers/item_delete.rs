@@ -11,6 +11,7 @@ use crate::error::Halt;
 use crate::etag::WriteGuard;
 use crate::hooks::Slot;
 use crate::http::Response;
+use crate::policy::Action;
 use crate::query::write;
 use crate::value::{format_timestamp, now};
 
@@ -61,6 +62,11 @@ pub(crate) async fn run<S: Send + Sync + 'static>(
     };
     let guard = WriteGuard::new(version.as_ref(), expected, false);
     let ctx = cfg.after_query.run(ctx.into_found(item)).await?;
+
+    cfg.common
+        .policies
+        .authorize(table.name, &ctx.req, &ctx.db, Action::Delete, Some(&ctx.item), &crate::record::Record::new())
+        .await?;
 
     let ctx = cfg.before_delete.run(ctx.into_before_delete()).await?;
 
@@ -114,6 +120,7 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemDelete<'_, S>, info: &
     steps.push(Step::new("query.find", "LIMIT 1 → 404"));
     steps.extend(precondition_steps(info));
     steps.extend(slot_steps(cfg.after_query));
+    steps.extend(cfg.common.policies.steps(info.table.name, Action::Delete));
     steps.extend(slot_steps(cfg.before_delete));
     let action = match (info.soft_delete, cfg.force) {
         (Some(column), false) => format!("UPDATE SET {} = now() WHERE pk (soft delete)", column.name),

@@ -51,3 +51,9 @@ pub type AfterLink = kervan::AfterLink<AppState>;
 pub type AuthCtx = kervan::auth::AuthCtx<AppState>;
 pub type TokenMail = kervan::auth::TokenMail<AppState>;
 pub type ScopeCtx = kervan::scope::ScopeCtx<AppState>;
+// docs:start policy_aliases
+/// The actor loader's context, a table's policy and a policy rule's context, with the actor type.
+pub type ActorCtx = kervan::policy::ActorCtx<AppState>;
+pub type Policy = kervan::policy::Policy<AppState, crate::auth::Caller>;
+pub type PolicyCtx = kervan::policy::PolicyCtx<AppState, crate::auth::Caller>;
+// docs:end policy_aliases

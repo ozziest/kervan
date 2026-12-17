@@ -47,11 +47,15 @@ pub async fn notice_admin(mut ctx: RequestCtx) -> HookResult<RequestCtx> {
 }
 // docs:end notice_admin
 
-/// The request's bearer token is the admin token. An empty admin token never matches, so a
-/// request without a token is never an admin.
 fn is_admin(ctx: &RequestCtx) -> bool {
-    let token = ctx.req.bearer_token().unwrap_or_default();
-    !ctx.state.admin_token.is_empty() && constant_time_eq(token.as_bytes(), ctx.state.admin_token.as_bytes())
+    has_admin_token(&ctx.req, &ctx.state)
+}
+
+/// The request's bearer token is the admin token. An empty admin token never matches, so a
+/// request without a token is never an admin. Also read by the actor (`auth::load_caller`).
+pub fn has_admin_token(req: &Request, state: &AppState) -> bool {
+    let token = req.bearer_token().unwrap_or_default();
+    !state.admin_token.is_empty() && constant_time_eq(token.as_bytes(), state.admin_token.as_bytes())
 }
 
 /// Compares without stopping at the first different byte, so the response time does not tell

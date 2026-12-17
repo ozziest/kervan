@@ -3,6 +3,7 @@
 //! 1. build the `RequestCtx`
 //! 2. run the middlewares: the resource's, then the endpoint's (no transaction yet)
 //!    [.cache] look the request up in the cache store; a hit is returned as it was stored
+//!    [Api::actor] load the actor (who is asking) into the request
 //! 3. open the transaction if the endpoint has `.transaction()`
 //! 4. call the handler (a built-in one gets a `ResourceCtx`; a custom one the `RequestCtx`)
 //! 5. turn a `Halt` into a response
@@ -198,6 +199,12 @@ async fn execute<S: Send + Sync + 'static>(
         }
         _ => None,
     };
+
+    // After the cache: a hit needs no actor. Before the transaction: a refused actor (403)
+    // never opens one.
+    if let Some(actor) = &runtime.actor {
+        actor.load(&mut ctx.req, &ctx.db).await?;
+    }
 
     if route.endpoint.transaction() {
         let (db, handle) = Db::begin(&runtime.db).await?;

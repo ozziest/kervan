@@ -62,6 +62,10 @@ pub struct Api<S> {
     etag_secret: Option<String>,
     /// `scope(table, f)`, one per table.
     scopes: Vec<crate::scope::PendingScope<S>>,
+    /// `actor(f)`; a second call is `KERVAN-E112`.
+    actors: Vec<crate::policy::PendingActor<S>>,
+    /// `policy(p)`, one per table.
+    policies: Vec<crate::policy::PendingPolicy<S>>,
     /// `health(path)`; a second call is `KERVAN-E101`.
     health: Option<crate::health::Health<S>>,
     health_twice: bool,
@@ -91,6 +95,8 @@ impl<S: Send + Sync + 'static> Api<S> {
             cursor_secret: None,
             etag_secret: None,
             scopes: Vec::new(),
+            actors: Vec::new(),
+            policies: Vec::new(),
             health: None,
             health_twice: false,
             metrics: Vec::new(),
@@ -215,6 +221,29 @@ impl<S: Send + Sync + 'static> Api<S> {
         others: impl IntoIterator<Item = crate::cache::CacheScope>,
     ) -> &mut Self {
         self.cache_scopes = std::iter::once(default).chain(others).collect();
+        self
+    }
+
+    /// Who is asking, as your app sees them: `f` builds your actor type (a member, an employee)
+    /// from the request, once per request, after the middlewares. `Ok(None)` is a visitor;
+    /// `Err` stops the request. Policies read it as `ctx.actor()`, hooks as
+    /// `ctx.req.actor::<A>()`. One per app (`KERVAN-E112`). See [`crate::policy`].
+    pub fn actor<A, F, Fut>(&mut self, f: F) -> &mut Self
+    where
+        A: Send + Sync + 'static,
+        F: Fn(crate::policy::ActorCtx<S>) -> Fut + Send + Sync + 'static,
+        Fut: std::future::Future<Output = crate::policy::ActorResult<A>> + Send + 'static,
+    {
+        self.actors.push(crate::policy::PendingActor::new(f));
+        self
+    }
+
+    /// The write rules of a table (`Policy::new(&TABLE)`): every endpoint that inserts, changes
+    /// or deletes its rows runs them, after the row is found and before the form is validated.
+    /// One per table (`KERVAN-E113`). See [`crate::policy`].
+    pub fn policy<A: Send + Sync + 'static>(&mut self, policy: crate::policy::Policy<S, A>) -> &mut Self {
+        self.policies
+            .push(crate::policy::PendingPolicy::new(policy));
         self
     }
 
@@ -377,6 +406,13 @@ impl<S: Send + Sync + 'static> Api<S> {
         let state = Arc::new(self.state);
         let mut errors_early = super::scope_checks::duplicates(&self.scopes);
         let scopes = crate::scope::Scopes::bind(self.scopes, &state);
+        errors_early.extend(super::policy_checks::setup(&self.actors, &self.policies));
+        let policies = crate::policy::Policies::bind(self.policies, &state);
+        let actor = self
+            .actors
+            .into_iter()
+            .next()
+            .map(|a| a.bind(Arc::clone(&state)));
         let mut assembly = Assembly {
             prefix,
             languages: self.languages,
@@ -418,6 +454,9 @@ impl<S: Send + Sync + 'static> Api<S> {
         for (route, relative) in auth_routes {
             assembly.custom_at(route, relative);
         }
+        // Before the document is made: it documents the 403 of a policy and the `_can` of `.can(..)`.
+        let policy_errors = super::policy_checks::routes(&mut assembly.routes, &policies);
+        assembly.errors.extend(policy_errors);
         // Before the document is made: a connected auth middleware documents its guards.
         let connected = crate::auth::connect(
             assembly.routes.iter().flat_map(|r| {
@@ -532,6 +571,7 @@ impl<S: Send + Sync + 'static> Api<S> {
             inspector: self.inspector.as_ref().map(crate::inspector::Runtime::new),
             stopping: std::sync::atomic::AtomicBool::new(false),
             health: self.health.map(|h| (Arc::new(h), prefix.to_string())),
+            actor,
         };
         if let Some(search) = &runtime.search {
             search.set_database(runtime.db.clone());

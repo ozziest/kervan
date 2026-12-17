@@ -123,6 +123,13 @@ A hook that reads the database sees the rows written before it in the same reque
 golden project, two items with the same email: the second one's `email_must_be_unique` finds the
 first, the request fails with `user.email_taken`, and neither user is kept.
 
+## Policies
+
+On a table with a [policy](../03-business-logic/10-actor-and-policies.md), every row is asked
+before any validation or write: each item on `bulk_insert`, each stored row on `bulk_patch` and
+`bulk_delete`. One refusal writes nothing. The `403 authorization.denied` names the row:
+`params.item` (its index) on `bulk_insert`, `params.id` on the others.
+
 ## The item limit
 
 Every bulk endpoint says how many items one request may carry. Without it the app does not start

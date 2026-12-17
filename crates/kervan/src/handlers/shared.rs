@@ -271,6 +271,48 @@ pub(crate) fn present_all(
     presenter.apply_all(records, req, fields)
 }
 
+/// Step `policy.can` (only with `.can([..])`): for each row, the policy's answer for each action,
+/// as `{"update": true, "delete": false}`. Asked on the rows as stored (before the view).
+pub(crate) async fn can_answers(
+    policies: &crate::policy::Policies,
+    actions: &[crate::policy::Action],
+    table: &str,
+    req: &Request,
+    db: &Db,
+    rows: &[Record],
+) -> Result<Vec<Value>, Halt> {
+    if actions.is_empty() {
+        return Ok(Vec::new());
+    }
+    step("policy.can");
+    let Some(policy) = policies.get(table) else { return Ok(Vec::new()) };
+    let mut answers = Vec::with_capacity(rows.len());
+    for row in rows {
+        let mut map = serde_json::Map::new();
+        for action in actions {
+            map.insert(action.as_str().to_string(), Value::Bool(policy.allows(req, db, *action, row).await?));
+        }
+        answers.push(Value::Object(map));
+    }
+    Ok(answers)
+}
+
+/// Puts each answer of `can_answers` on its row of the response as `_can`.
+pub(crate) fn attach_can(rows: &mut [Record], answers: Vec<Value>) {
+    for (row, answer) in rows.iter_mut().zip(answers) {
+        row.set_extra("_can", answer);
+    }
+}
+
+/// `--explain` line of `.can([..])`.
+pub(crate) fn can_steps(actions: &[crate::policy::Action]) -> Vec<Step> {
+    if actions.is_empty() {
+        return Vec::new();
+    }
+    let names: Vec<&str> = actions.iter().map(|a| a.as_str()).collect();
+    vec![Step::new("policy.can", format!("_can: {} (the policy's rules, per row)", names.join(", ")))]
+}
+
 /// `--explain` line of `present`.
 pub(crate) fn view_steps(presenter: &Presenter) -> Vec<Step> {
     if presenter.is_empty() { Vec::new() } else { vec![Step::new("view", presenter.describe())] }

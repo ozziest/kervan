@@ -13,11 +13,11 @@ async fn seed(env: &Env) -> (i64, i64, Vec<i64>) {
         .as_i64()
         .unwrap_or_default();
     let post = |title: &str, published: bool| json!({ "user_id": user, "title": title, "body": "...", "published": published });
-    let live = env.client.post("/api/posts", post("Live", true)).await.body["id"]
+    let live = env.admin.post("/api/posts", post("Live", true)).await.body["id"]
         .as_i64()
         .unwrap_or_default();
     let draft = env
-        .client
+        .admin
         .post("/api/posts", post("Draft", false))
         .await
         .body["id"]

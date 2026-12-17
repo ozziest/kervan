@@ -136,6 +136,94 @@ impl<S> EndpointDef<S> {
         }
     }
 
+    /// The policy settings of a built-in endpoint: the set `Api::build()` fills, `.skip_policy`
+    /// and `.can`. `None` on custom routes, which run no built-in step.
+    pub(crate) fn policy_mut(
+        &mut self,
+    ) -> Option<(&mut crate::policy::Policies, Option<&'static str>, &[crate::policy::Action])> {
+        macro_rules! parts {
+            ($e:expr) => {{
+                let c = &mut $e.common;
+                Some((&mut c.policies, c.policy_skip, &c.can[..]))
+            }};
+        }
+        match self {
+            EndpointDef::Insert(e) => parts!(e),
+            EndpointDef::Upsert(e) => parts!(e),
+            EndpointDef::BulkInsert(e) => parts!(e),
+            EndpointDef::BulkPatch(e) => parts!(e),
+            EndpointDef::BulkDelete(e) => parts!(e),
+            EndpointDef::BulkForceDelete(e) => parts!(e),
+            EndpointDef::Paginate(e) => parts!(e),
+            EndpointDef::CursorPaginate(e) => parts!(e),
+            EndpointDef::Search(e) => parts!(e),
+            EndpointDef::ListAll(e) => parts!(e),
+            EndpointDef::Show(e) => parts!(e),
+            EndpointDef::Update(e) => parts!(e),
+            EndpointDef::Patch(e) => parts!(e),
+            EndpointDef::Delete(e) => parts!(e),
+            EndpointDef::ForceDelete(e) => parts!(e),
+            EndpointDef::Link(e) => parts!(e),
+            EndpointDef::Custom(_) => None,
+        }
+    }
+
+    /// The fillable columns of a writing endpoint (empty for the others).
+    pub(crate) fn fillable(&self) -> &[crate::schema::Column] {
+        match self {
+            EndpointDef::Insert(e) => &e.form.fillable,
+            EndpointDef::Upsert(e) => &e.form.fillable,
+            EndpointDef::BulkInsert(e) => &e.form.fillable,
+            EndpointDef::BulkPatch(e) => &e.form.fillable,
+            EndpointDef::Update(e) => &e.form.fillable,
+            EndpointDef::Patch(e) => &e.form.fillable,
+            _ => &[],
+        }
+    }
+
+    /// The policies this endpoint runs (empty before `Api::build()` and with `.skip_policy`) and
+    /// its `.can(..)` actions.
+    pub(crate) fn policy_parts(&self) -> Option<(&crate::policy::Policies, &[crate::policy::Action])> {
+        macro_rules! parts {
+            ($e:expr) => {
+                Some((&$e.common.policies, &$e.common.can[..]))
+            };
+        }
+        match self {
+            EndpointDef::Insert(e) => parts!(e),
+            EndpointDef::Upsert(e) => parts!(e),
+            EndpointDef::BulkInsert(e) => parts!(e),
+            EndpointDef::BulkPatch(e) => parts!(e),
+            EndpointDef::BulkDelete(e) => parts!(e),
+            EndpointDef::BulkForceDelete(e) => parts!(e),
+            EndpointDef::Paginate(e) => parts!(e),
+            EndpointDef::CursorPaginate(e) => parts!(e),
+            EndpointDef::Search(e) => parts!(e),
+            EndpointDef::ListAll(e) => parts!(e),
+            EndpointDef::Show(e) => parts!(e),
+            EndpointDef::Update(e) => parts!(e),
+            EndpointDef::Patch(e) => parts!(e),
+            EndpointDef::Delete(e) => parts!(e),
+            EndpointDef::ForceDelete(e) => parts!(e),
+            EndpointDef::Link(e) => parts!(e),
+            EndpointDef::Custom(_) => None,
+        }
+    }
+
+    /// The policy action of a writing endpoint (`None` for reads, links, upserts and custom routes).
+    pub(crate) fn policy_action(&self) -> Option<crate::policy::Action> {
+        use crate::policy::Action;
+        match self {
+            EndpointDef::Insert(_) | EndpointDef::BulkInsert(_) => Some(Action::Create),
+            EndpointDef::Update(_) | EndpointDef::Patch(_) | EndpointDef::BulkPatch(_) => Some(Action::Update),
+            EndpointDef::Delete(_)
+            | EndpointDef::ForceDelete(_)
+            | EndpointDef::BulkDelete(_)
+            | EndpointDef::BulkForceDelete(_) => Some(Action::Delete),
+            _ => None,
+        }
+    }
+
     /// `.where_eq(..)` conditions (empty on insert and custom routes).
     pub(crate) fn scope(&self) -> &[(crate::schema::Column, serde_json::Value)] {
         match self {

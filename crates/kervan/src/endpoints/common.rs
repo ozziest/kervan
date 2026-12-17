@@ -28,6 +28,12 @@ pub struct EndpointCommon<S, F> {
     pub(crate) search_skip: Option<&'static str>,
     /// `.mcp(..)` / `.no_mcp()`.
     pub(crate) mcp: crate::mcp::McpSetting,
+    /// `Api::policy(..)` of every table, set by `Api::build()` (empty with `.skip_policy(..)`).
+    pub(crate) policies: crate::policy::Policies,
+    /// `.skip_policy(why)`.
+    pub(crate) policy_skip: Option<&'static str>,
+    /// `.can([..])` on the read endpoints: the actions whose answer each row carries in `_can`.
+    pub(crate) can: Vec<crate::policy::Action>,
 }
 
 impl<S: Send + Sync + 'static, F> Default for EndpointCommon<S, F> {
@@ -46,6 +52,9 @@ impl<S: Send + Sync + 'static, F> Default for EndpointCommon<S, F> {
             search_sync: Vec::new(),
             search_skip: None,
             mcp: crate::mcp::McpSetting::Unset,
+            policies: crate::policy::Policies::default(),
+            policy_skip: None,
+            can: Vec::new(),
         }
     }
 }
@@ -108,6 +117,15 @@ pub trait Endpoint: Sized {
     /// Never an MCP tool, not even in an `.all_routes()` profile (replaces `.mcp(..)`).
     fn no_mcp(&mut self) -> &mut Self {
         self.common_mut().mcp = crate::mcp::McpSetting::Off;
+        self
+    }
+
+    /// Runs this endpoint without the table's policy (`Api::policy`), and says why. For a write
+    /// the policy does not cover on purpose (an admin tool behind its own middleware, a link
+    /// endpoint whose pivot table has a policy). On a table without a policy, or on an endpoint
+    /// that does not write, it is `KERVAN-E113`.
+    fn skip_policy(&mut self, why: &'static str) -> &mut Self {
+        self.common_mut().policy_skip = Some(why);
         self
     }
 

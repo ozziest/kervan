@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, check_parents, find, include_steps, item_query, load_includes, parents_steps,
-    parse_id, present, scope_query, slot_steps, step, view_steps, with_etag,
+    Deleted, Outcome, Step, base_detail, can_answers, can_steps, check_parents, find, include_steps, item_query,
+    load_includes, parents_steps, parse_id, present, scope_query, slot_steps, step, view_steps, with_etag,
 };
 use crate::context::{EndpointInfo, ResourceCtx, ShowQuery};
 use crate::endpoints::Show;
@@ -46,7 +46,19 @@ pub async fn show<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Show<S>) 
 
     let ctx = cfg.after_query.run(ctx.into_result(item)).await?;
 
-    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, ctx.conditions.fields.as_deref())?;
+    let answers: Vec<serde_json::Value> = can_answers(
+        &cfg.common.policies,
+        &cfg.common.can,
+        ctx.endpoint.table.name,
+        &ctx.req,
+        &ctx.db,
+        std::slice::from_ref(&ctx.item),
+    )
+    .await?;
+    let mut body = present(&cfg.common.presenter, &ctx.item, &ctx.req, ctx.conditions.fields.as_deref())?;
+    if let (Some(answer), serde_json::Value::Object(object)) = (answers.into_iter().next(), &mut body) {
+        object.insert("_can".to_string(), answer);
+    }
     // `If-None-Match` → 304 is decided by the wrapper, so it works for a cached response too.
     let response =
         with_etag(Response::json(StatusCode::OK, body), ctx.endpoint.version.as_ref(), ctx.endpoint.table, &ctx.item);
@@ -68,6 +80,7 @@ pub fn describe_show<S: Send + Sync + 'static>(cfg: &Show<S>, info: &EndpointInf
     steps.push(Step::new("query.find", find));
     steps.extend(include_steps(&cfg.query));
     steps.extend(slot_steps(&cfg.after_query));
+    steps.extend(can_steps(&cfg.common.can));
     steps.extend(view_steps(&cfg.common.presenter));
     if let Some(v) = info.version {
         steps.push(Step::new("etag", format!("ETag of {} · If-None-Match → 304", v.column.name)));

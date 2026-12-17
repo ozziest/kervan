@@ -158,6 +158,15 @@ the [errors page](03-errors.md), plus four from the client itself (status 0): `c
 Kervan body, such as a proxy's page). A request you cancel with your own `AbortSignal` rejects
 with your signal's reason.
 
+## Permissions
+
+Endpoints with `.can([..])` on the server return what the caller may do with each row, typed in
+the generated client. A refused write is a `403` with the code `authorization.denied` and the
+policy's reason ([Actor and policies](../03-business-logic/10-actor-and-policies.md)):
+
+```ts golden=client/example.ts#client_policy
+```
+
 ## Signing in
 
 A browser signed in with a **session cookie** needs nothing but `credentials`. The browser keeps

@@ -72,6 +72,13 @@ Nothing of a built-in endpoint runs inside your handler: no parent check, soft d
 validation, cache or view. Call what you need yourself, such as `ctx.db` queries or
 `kervan::form::validate`. Raw SQL also skips what Kervan adds to its own queries.
 
+## Permissions
+
+A custom route runs no policy by itself. Call the table's
+[policy](10-actor-and-policies.md#endpoints-without-a-policy) with `policy().check(..)` before
+the write, so the route keeps the same rules as the built-in endpoints. Often the change fits a
+`PATCH` on the table instead, which runs the policy without any code.
+
 ## Documenting it
 
 Kervan cannot see what a handler sends, so a route is listed as `Custom endpoint (<handler>)`

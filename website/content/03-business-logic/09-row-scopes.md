@@ -170,6 +170,13 @@ rows the caller may see.
 - **Your own queries.** Hooks, custom routes, jobs and commands that use `ctx.db` or the database
   are your application's code. Kervan adds nothing to them.
 
+## Scopes and policies
+
+A scope answers "may the client see this row?"; outside it, every endpoint says `404`. A
+[policy](10-actor-and-policies.md) answers "may the client change this row?" among the rows
+they see; refused, the write is `403 authorization.denied`. A write first finds the row through
+the scope, then asks the policy.
+
 ## Checks
 
 - One scope per table (`KERVAN-E083`).

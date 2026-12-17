@@ -34,6 +34,16 @@ pub trait ReadEndpoint: Endpoint {
         self
     }
 
+    /// Adds `"_can": {"update": true, "delete": false}` to every row of the response: the answer
+    /// of the table's policy (`Api::policy`) for these actions on that row, so a client knows
+    /// which buttons to show. Only the action rules run (column rules need a form). Each row
+    /// runs the rules once per action: keep it to the pages that show the buttons. Needs a
+    /// policy on the table (`KERVAN-E114`).
+    fn can(&mut self, actions: impl IntoIterator<Item = crate::policy::Action>) -> &mut Self {
+        self.common_mut().can = actions.into_iter().collect();
+        self
+    }
+
     /// `?fields=id,name` may pick from these columns (appends). The response then has only the
     /// picked columns; hooks and view maps still see whole rows.
     fn fields(&mut self, columns: impl IntoIterator<Item = Column>) -> &mut Self {

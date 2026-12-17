@@ -108,6 +108,12 @@ no `401`:
 
 A generated client may send the credential or leave it out.
 
+## Who may write what
+
+Authentication says who signed in. Which rows and columns that person may change is a
+[policy](10-actor-and-policies.md): one per table, run on every endpoint that writes it. The
+policy reads an **actor** you build from what the guard stored.
+
 ## API keys
 
 Scripts use keys that a signed-in user makes. A second auth with an `api_key` guard holds them.

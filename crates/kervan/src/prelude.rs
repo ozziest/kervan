@@ -17,6 +17,7 @@ pub use crate::include::{Include, IncludeQuery};
 pub use crate::inspector::Inspector;
 pub use crate::mcp::{self, McpAuth, McpMethod, McpProfile, McpTool, TokenError, TokenInfo};
 pub use crate::parents::Parent;
+pub use crate::policy::{Action, ActorCtx, ActorResult, Deny, Policy, PolicyCtx, PolicyResult};
 pub use crate::query::{Op, Ops, Order, PerPage, SelectQuery, asc, desc};
 pub use crate::record::{FromRecord, IntoRecord, Record, Row};
 pub use crate::route;

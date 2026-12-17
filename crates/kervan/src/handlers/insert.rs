@@ -8,11 +8,13 @@ use crate::endpoints::Insert;
 use crate::error::Halt;
 use crate::form;
 use crate::http::Response;
+use crate::policy::Action;
 
 /// `POST /{path}`
 ///
 /// 0. `parents.check`   [Resource::under] → 404
 /// 1. `form.fillable`   body → form, only fillable keys
+///    ▸ authorize       [Api::policy] create rules, then the rules of the columns sent → 403
 /// 2. `form.validate`   rules + column types → 400 `{ errors }`
 ///    `form.bind_parent` [Resource::under] form[link] = URL value
 /// 3. `form.references` [.must_exist] → 400 `{ errors }`
@@ -29,6 +31,11 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
 
     step("form.fillable");
     let mut form = form::pick(&ctx.req, &cfg.form)?;
+
+    cfg.common
+        .policies
+        .authorize(table.name, &ctx.req, &ctx.db, Action::Create, None, &form)
+        .await?;
 
     step("form.validate");
     form::validate(table, cfg.form.rules(), &form, &ctx.req)?;
@@ -75,10 +82,11 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
 }
 
 /// The steps of `insert` for this config, in order.
-pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, _info: &EndpointInfo) -> Vec<Step> {
+pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, info: &EndpointInfo) -> Vec<Step> {
     let parents = &cfg.common.parents;
     let mut steps = parents_steps(parents, &cfg.common.row_scopes);
     steps.push(Step::new("form.fillable", fillable_detail(&cfg.form)));
+    steps.extend(cfg.common.policies.steps(info.table.name, Action::Create));
     steps.push(Step::new("form.validate", validate_detail(cfg.form.rules())));
     if let Some(parent) = parents.last()
         && let (Some(link), Some(param)) = (parent.link, parent.param)

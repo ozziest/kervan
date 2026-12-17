@@ -15,6 +15,7 @@ use crate::etag::WriteGuard;
 use crate::form::{self, Form};
 use crate::hooks::Slot;
 use crate::http::Response;
+use crate::policy::Action;
 use crate::schema::{Column, Relation};
 
 /// What the rules see.
@@ -69,6 +70,11 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: Item
 
     step("form.fillable");
     let mut form = form::pick(&ctx.req, cfg.form)?;
+
+    cfg.common
+        .policies
+        .authorize(table.name, &ctx.req, &ctx.db, Action::Update, Some(&ctx.item), &form)
+        .await?;
 
     step("form.validate");
     match cfg.rules_on {
@@ -128,6 +134,7 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
     steps.extend(precondition_steps(info));
     steps.extend(slot_steps(cfg.after_query));
     steps.push(Step::new("form.fillable", fillable_detail(cfg.form)));
+    steps.extend(cfg.common.policies.steps(info.table.name, Action::Update));
     let validate = validate_detail(cfg.form.rules());
     steps.push(Step::new(
         "form.validate",

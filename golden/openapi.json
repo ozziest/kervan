@@ -20,6 +20,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
             "headers": {
@@ -163,7 +181,7 @@
           }
         },
         "summary": "Create a users item",
-        "description": "`created_at` and `updated_at` are set to the current time."
+        "description": "The table's policy decides who may create here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\n`created_at` and `updated_at` are set to the current time."
       },
       "get": {
         "operationId": "users.paginate",
@@ -294,6 +312,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "201": {
             "description": "The created items, in the order of `items`.",
             "headers": {
@@ -409,7 +445,7 @@
           }
         },
         "summary": "Create many users items",
-        "description": "Creates every item in one transaction, all or none. Every item is checked first; when any fails, nothing is written and the 400 lists the failing items by their index in `items`.\n\n`created_at` and `updated_at` are set to the current time.",
+        "description": "The table's policy decides who may create here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nCreates every item in one transaction, all or none. Every item is checked first; when any fails, nothing is written and the 400 lists the failing items by their index in `items`.\n\n`created_at` and `updated_at` are set to the current time.",
         "security": [
           {
             "adminToken": []
@@ -490,7 +526,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/users.with_posts"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/users.with_posts"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "_can": {
+                          "type": "object",
+                          "properties": {
+                            "update": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "update"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "_can"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -554,6 +614,7 @@
           "users"
         ],
         "summary": "Get a users item",
+        "description": "Each row has `_can`: whether the caller may update it, by the table's policy.",
         "security": [
           {
             "auth": []
@@ -584,6 +645,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
             "headers": {
@@ -706,7 +785,13 @@
           }
         },
         "summary": "Update a users item",
-        "description": "Writes only the sent fillable fields. The rules check the sent fields.\n\n`updated_at` is set to the current time."
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites only the sent fillable fields. The rules check the sent fields.\n\n`updated_at` is set to the current time.",
+        "security": [
+          {
+            "auth": []
+          },
+          {}
+        ]
       },
       "patch": {
         "operationId": "users.patch",
@@ -731,6 +816,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
             "headers": {
@@ -853,7 +956,13 @@
           }
         },
         "summary": "Patch a users item",
-        "description": "Writes only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time."
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time.",
+        "security": [
+          {
+            "auth": []
+          },
+          {}
+        ]
       },
       "delete": {
         "operationId": "users.delete",
@@ -878,6 +987,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "204": {
             "description": "Deleted. No body."
           },
@@ -958,7 +1085,7 @@
           "users"
         ],
         "summary": "Delete a users item",
-        "description": "Removes the item from the table.",
+        "description": "The table's policy decides who may delete here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nRemoves the item from the table.",
         "security": [
           {
             "adminToken": []
@@ -981,6 +1108,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
             "headers": {
@@ -1059,24 +1204,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -1103,7 +1230,7 @@
           }
         },
         "summary": "Create a posts item",
-        "description": "`created_at` and `updated_at` are set to the current time.\n\n`user_id`, when set, must be an existing `users.id` (400 otherwise).",
+        "description": "The table's policy decides who may create here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\n`created_at` and `updated_at` are set to the current time.\n\n`user_id`, when set, must be an existing `users.id` (400 otherwise).",
         "security": [
           {
             "auth": []
@@ -1823,6 +1950,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
             "headers": {
@@ -1904,24 +2049,6 @@
           },
           "500": {
             "description": "Internal server error (details are only in the server log).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
             "headers": {
               "Content-Language": {
                 "description": "The language of the messages in the body.",
@@ -1963,7 +2090,7 @@
           }
         },
         "summary": "Update a posts item",
-        "description": "Writes only the sent fillable fields. The rules check the sent fields.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404).",
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites only the sent fillable fields. The rules check the sent fields.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404).",
         "security": [
           {
             "auth": []
@@ -1994,6 +2121,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
             "headers": {
@@ -2090,24 +2235,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -2134,7 +2261,7 @@
           }
         },
         "summary": "Patch a posts item",
-        "description": "Writes only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404).",
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404).",
         "security": [
           {
             "auth": []
@@ -2165,6 +2292,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "204": {
             "description": "Deleted. No body."
           },
@@ -2206,24 +2351,6 @@
           },
           "500": {
             "description": "Internal server error (details are only in the server log).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
             "headers": {
               "Content-Language": {
                 "description": "The language of the messages in the body.",
@@ -2263,7 +2390,7 @@
           "posts"
         ],
         "summary": "Soft delete a posts item",
-        "description": "Soft delete: sets `deleted_at` to the current time. The item stays in the table; reads leave it out.\n\nA soft-deleted item is not found (404).",
+        "description": "The table's policy decides who may delete here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nSoft delete: sets `deleted_at` to the current time. The item stays in the table; reads leave it out.\n\nA soft-deleted item is not found (404).",
         "security": [
           {
             "auth": [],
@@ -2299,6 +2426,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "204": {
             "description": "Deleted. No body."
           },
@@ -2356,24 +2501,6 @@
               }
             }
           },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "401": {
             "description": "The admin token is missing or wrong.",
             "headers": {
@@ -2397,7 +2524,7 @@
           "posts"
         ],
         "summary": "Permanently delete a posts item",
-        "description": "Removes the item from the table, soft-deleted or not.",
+        "description": "The table's policy decides who may delete here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nRemoves the item from the table, soft-deleted or not.",
         "security": [
           {
             "auth": [],
@@ -2424,6 +2551,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "200": {
             "description": "The updated items, in the order of `ids`.",
             "headers": {
@@ -2524,24 +2669,6 @@
               }
             }
           },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "401": {
             "description": "The admin token is missing or wrong.",
             "headers": {
@@ -2575,7 +2702,7 @@
           }
         },
         "summary": "Patch many posts items",
-        "description": "Writes the fields of `set` to every item of `ids`, in one transaction, all or none. The rules check each stored item with `set` on top; when any fails, nothing is written and the 400 lists the failing items by id.\n\n`updated_at` is set to the current time.\n\nEvery id must be an item the client may see; when one is not found, nothing is written and the 404 names the missing ids in `params.missing`.\n\nA soft-deleted item is not found.",
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites the fields of `set` to every item of `ids`, in one transaction, all or none. The rules check each stored item with `set` on top; when any fails, nothing is written and the 400 lists the failing items by id.\n\n`updated_at` is set to the current time.\n\nEvery id must be an item the client may see; when one is not found, nothing is written and the 404 names the missing ids in `params.missing`.\n\nA soft-deleted item is not found.",
         "security": [
           {
             "auth": [],
@@ -2600,6 +2727,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "200": {
             "description": "How many items were deleted.",
             "headers": {
@@ -2700,24 +2845,6 @@
               }
             }
           },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "401": {
             "description": "The admin token is missing or wrong.",
             "headers": {
@@ -2751,7 +2878,7 @@
           }
         },
         "summary": "Soft delete many posts items",
-        "description": "Soft deletes every item of `ids` (sets `deleted_at` to the current time), in one transaction, all or none.\n\nEvery id must be an item the client may see; when one is not found, nothing is written and the 404 names the missing ids in `params.missing`.\n\nA soft-deleted item is not found.",
+        "description": "The table's policy decides who may delete here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nSoft deletes every item of `ids` (sets `deleted_at` to the current time), in one transaction, all or none.\n\nEvery id must be an item the client may see; when one is not found, nothing is written and the 404 names the missing ids in `params.missing`.\n\nA soft-deleted item is not found.",
         "security": [
           {
             "auth": [],
@@ -2778,6 +2905,24 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "200": {
             "description": "How many items were deleted.",
             "headers": {
@@ -2878,24 +3023,6 @@
               }
             }
           },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "401": {
             "description": "The admin token is missing or wrong.",
             "headers": {
@@ -2929,7 +3056,7 @@
           }
         },
         "summary": "Permanently delete many posts items",
-        "description": "Deletes every item of `ids` for real, soft-deleted or not, in one transaction, all or none.\n\nEvery id must be an item the client may see; when one is not found, nothing is written and the 404 names the missing ids in `params.missing`.",
+        "description": "The table's policy decides who may delete here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nDeletes every item of `ids` for real, soft-deleted or not, in one transaction, all or none.\n\nEvery id must be an item the client may see; when one is not found, nothing is written and the 404 names the missing ids in `params.missing`.",
         "security": [
           {
             "auth": [],
@@ -2967,6 +3094,24 @@
         "responses": {
           "404": {
             "description": "The item, or a parent item, is not found.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
             "headers": {
               "Content-Language": {
                 "description": "The language of the messages in the body.",
@@ -3061,24 +3206,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "From a site the API does not trust (`auth.csrf`).",
-            "headers": {
-              "Content-Language": {
-                "description": "The language of the messages in the body.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -3105,7 +3232,7 @@
           }
         },
         "summary": "Create a posts item",
-        "description": "Nested under `users/{user_id}`: each parent item must exist (404 otherwise).\n\n`user_id` is taken from `{user_id}`.\n\n`created_at` and `updated_at` are set to the current time.",
+        "description": "Nested under `users/{user_id}`: each parent item must exist (404 otherwise).\n\nThe table's policy decides who may create here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\n`user_id` is taken from `{user_id}`.\n\n`created_at` and `updated_at` are set to the current time.",
         "security": [
           {
             "auth": []

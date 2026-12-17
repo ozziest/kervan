@@ -8,6 +8,7 @@ use crate::endpoints::BulkDelete;
 use crate::error::Halt;
 use crate::etag::WriteGuard;
 use crate::http::Response;
+use crate::policy::{Action, with_param};
 use crate::query::write;
 use crate::value::{format_timestamp, now};
 
@@ -20,6 +21,8 @@ use crate::value::{format_timestamp, now};
 /// 2. `query.base`      WHERE pk IN {ids} [AND parent] [AND where_eq] [AND deleted_at IS NULL, not on force]
 ///    `> scope`         [Api::scope]
 /// 3. `query.find`      every id must be found → 404 `item.not_found` with `params.missing`
+///
+///    ▸ authorize       [Api::policy] delete rules, every row before any write → 403 with `params.id`
 ///
 ///    Then for every row, in the order of `ids`:
 /// 4. ▸ before_delete   ctx: BeforeDelete
@@ -42,6 +45,15 @@ pub async fn bulk_delete<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bu
         &cfg.common.row_scopes,
     )
     .await?;
+
+    // The policy first, for every row: one refused row deletes nothing.
+    for row in &rows {
+        cfg.common
+            .policies
+            .authorize(table.name, &ctx.req, &ctx.db, Action::Delete, Some(row), &crate::record::Record::new())
+            .await
+            .map_err(|halt| with_param(halt, "id", pk_json(table, row)))?;
+    }
 
     let guard = WriteGuard::new(ctx.endpoint.version.as_ref(), None, false);
     let mut finals = Vec::with_capacity(rows.len());
@@ -96,6 +108,7 @@ pub fn describe_bulk_delete<S: Send + Sync + 'static>(cfg: &BulkDelete<S>, info:
     let parents = &cfg.common.parents;
     let mut steps = parents_steps(parents, &cfg.common.row_scopes);
     steps.extend(find_steps(info, &cfg.limit, deleted(cfg), parents, &cfg.common.scope, &cfg.common.row_scopes));
+    steps.extend(cfg.common.policies.steps(info.table.name, Action::Delete));
     steps.extend(slot_steps(&cfg.before_delete));
     let soft = if cfg.force { None } else { info.soft_delete };
     let action = match soft {
@@ -105,6 +118,13 @@ pub fn describe_bulk_delete<S: Send + Sync + 'static>(cfg: &BulkDelete<S>, info:
     steps.push(Step::new("action.delete", action));
     steps.extend(slot_steps(&cfg.after_delete));
     steps
+}
+
+/// The primary key of `row`, for `params.id` of a refusal.
+fn pk_json(table: &crate::schema::Table, row: &crate::record::Record) -> serde_json::Value {
+    row.get_named(table.primary_key.name)
+        .cloned()
+        .unwrap_or(serde_json::Value::Null)
 }
 
 /// bulk_force_delete also finds soft-deleted rows.

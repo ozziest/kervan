@@ -140,3 +140,28 @@ pub async fn eventually(what: &str, check: impl Fn() -> bool) {
 pub fn upload_dir() -> std::path::PathBuf {
     std::env::temp_dir().join(format!("golden-uploads-{}", uuid::Uuid::new_v4().simple()))
 }
+
+/// A user who registered and signed in with a session cookie: their client and their id.
+pub async fn signed_in(env: &Env, email: &str) -> (TestClient, i64) {
+    let web = env.client.with_header("origin", "http://localhost:5173");
+    let account = serde_json::json!({ "email": email, "name": "Someone", "password": "correct horse battery" });
+    let registered = web.post("/api/auth/register", account).await;
+    assert_eq!(registered.status, 201, "{}", registered.text);
+    let login = web
+        .post("/api/auth/login", serde_json::json!({ "email": email, "password": "correct horse battery" }))
+        .await;
+    let cookie = login
+        .headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|v| v.starts_with("session="))
+        .and_then(|v| v.split(';').next())
+        .unwrap_or_default()
+        .to_string();
+    let client = web.with_header("cookie", &cookie);
+    let id = client.get("/api/auth/me").await.body["id"]
+        .as_i64()
+        .unwrap_or_default();
+    (client, id)
+}

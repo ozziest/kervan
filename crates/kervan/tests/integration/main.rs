@@ -42,6 +42,7 @@ mod openapi_documented;
 #[cfg(feature = "otel")]
 mod otel;
 mod patch;
+mod policy;
 mod pool;
 mod portable_ddl;
 mod query;

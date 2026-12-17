@@ -100,6 +100,13 @@ that takes a `BeforeInsert`.
 | `Err(Halt::respond(response))` | exactly that response | committed if the status is below 400 |
 | a database error, `Halt::internal(..)` or a panic | `500`, the details are logged | rolled back |
 
+## Hooks and policies
+
+A rule about who may write ("only the owner edits") belongs in a
+[policy](10-actor-and-policies.md), not in a `before_update` hook: the policy runs on every
+endpoint that writes the table, bulk ones included, and clients can ask it ahead with `.can`.
+Hooks are for what happens around the write: defaults, side effects, calls to other services.
+
 ## Unit-testing a hook
 
 A hook is a plain function, so you test it without HTTP and without a database. Every context

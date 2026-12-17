@@ -113,6 +113,7 @@ custom rule's own key.
 | 428 | `precondition.required` | a write without `If-Match` on a resource with `.require_if_match()` | |
 | 401 | `auth.required` | not signed in, or the sign-in ended; bearer and JWT guards add `WWW-Authenticate: Bearer` | |
 | 401 | `auth.expired` | a JWT past its `exp` | |
+| 403 | `authorization.denied` | a [policy](../03-business-logic/10-actor-and-policies.md) refused the write | `reason` (the policy's code), `action` (`create`, `update`, `delete`); `column` for a column rule; `id` (bulk_patch, bulk_delete) or `item` (bulk_insert) |
 | 401 | `auth.invalid_credentials` | the login or the password is wrong (one answer for both) | |
 | 401 | `auth.refresh_invalid` | the refresh token is unknown or expired | |
 | 401 | `auth.refresh_reused` | a used refresh token came back; the whole sign-in ended | |
@@ -222,3 +223,9 @@ the place it comes from and what to change. Nothing is served until the list is 
 | `KERVAN-E106` | `.version(..)` without `api.etag_secret(..)`, or a secret under 32 bytes |
 | `KERVAN-E107` | a bulk endpoint without `.max_items(n)` or `.unlimited("why")`, with both, with `n` outside 1 to 10 000, or with an empty reason |
 | `KERVAN-E108` | `bulk_patch`, `bulk_delete` or `bulk_force_delete` on a resource with `.require_if_match()`: they write many rows without an `If-Match` for each |
+| `KERVAN-E109` | a write endpoint on a table whose policy has no rule for its action, or an `upsert` or link endpoint on a table with a policy, without `.skip_policy("why")` |
+| `KERVAN-E110` | `Policy::write_column` with a column of another table |
+| `KERVAN-E111` | `Policy::write_column` on a column that no endpoint of the table has in its `fillable` |
+| `KERVAN-E112` | the actor: two `api.actor(..)` calls, a policy that needs an actor with no `api.actor(..)`, or a policy whose actor type is not the loader's |
+| `KERVAN-E113` | two policies for one table; `.skip_policy(..)` on an endpoint that writes nothing, on a table without a policy, or with an empty reason |
+| `KERVAN-E114` | `.can(..)` on a table without a policy, or with an action the policy has no rule for |

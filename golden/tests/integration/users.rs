@@ -1,6 +1,6 @@
 //! `/api/users` (`src/tables/users/`).
 
-use crate::common::{each_backend, eventually};
+use crate::common::{each_backend, eventually, signed_in};
 use kervan::serde_json::json;
 
 #[tokio::test]
@@ -60,7 +60,7 @@ async fn update_cannot_change_email_and_touches_updated_at() {
             .await;
         let id = created.body["id"].as_i64().unwrap_or_default();
         let r = env
-            .client
+            .admin
             .put(&format!("/api/users/{id}"), json!({ "name": "Ada L.", "email": "x@y.zz" }))
             .await;
         assert_eq!(r.status, 200, "{}", r.text);
@@ -81,7 +81,7 @@ async fn a_user_with_posts_cannot_be_deleted() {
             .as_i64()
             .unwrap_or_default();
         let post = env
-            .client
+            .admin
             .post("/api/posts", json!({ "user_id": user, "title": "Hello", "body": "First" }))
             .await;
         assert_eq!(post.status, 201, "{}", post.text);
@@ -154,14 +154,14 @@ async fn patch_changes_only_what_was_sent() {
 
         // `name` is required, but PATCH validates the stored row + the sent fields.
         let r = env
-            .client
+            .admin
             .patch(&format!("/api/users/{id}"), json!({ "age": 37 }))
             .await;
         assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
         assert_eq!((r.body["name"].as_str(), r.body["age"].as_i64()), (Some("Ada"), Some(37)));
 
         let r = env
-            .client
+            .admin
             .patch(&format!("/api/users/{id}"), json!({ "age": 7 }))
             .await;
         assert_eq!(r.body["errors"]["age"][0]["code"], "between", "[{}]", env.backend);
@@ -219,7 +219,7 @@ async fn with_posts_gives_the_newest_published_posts_and_drafts_only_to_admins()
         let id = user.body["id"].as_i64().unwrap_or_default();
         for (title, published) in [("First post", true), ("Draft post", false), ("Third post", true)] {
             let r = env
-                .client
+                .admin
                 .post("/api/posts", json!({ "title": title, "body": "text", "published": published, "user_id": id }))
                 .await;
             assert_eq!(r.status, 201, "[{}] {}", env.backend, r.text);
@@ -315,3 +315,42 @@ async fn admins_import_users_in_bulk_with_the_sign_up_rules() {
     })
     .await;
 }
+
+// docs:start test_policy
+/// `users::policy`: a user changes their own row, an admin any row, a visitor none. `_can` on
+/// `GET /users/{id}` tells the client which it is.
+#[tokio::test]
+async fn a_user_edits_only_their_own_row() {
+    each_backend(|env| async move {
+        let (ada, ada_id) = signed_in(&env, "ada@example.com").await;
+        let (_, bob_id) = signed_in(&env, "bob@example.com").await;
+
+        let r = ada
+            .patch(&format!("/api/users/{ada_id}"), json!({ "name": "Ada L." }))
+            .await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+
+        let r = ada
+            .patch(&format!("/api/users/{bob_id}"), json!({ "name": "Not Bob" }))
+            .await;
+        assert_eq!(r.status, 403, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["code"], "authorization.denied");
+        assert_eq!(r.body["params"], json!({ "reason": "user.not_self", "action": "update" }));
+
+        let r = env
+            .client
+            .patch(&format!("/api/users/{bob_id}"), json!({ "name": "x" }))
+            .await;
+        assert_eq!(r.status, 401, "[{}] a visitor", env.backend);
+        let r = env
+            .admin
+            .patch(&format!("/api/users/{bob_id}"), json!({ "name": "Bob B." }))
+            .await;
+        assert_eq!(r.status, 200, "[{}] an admin", env.backend);
+
+        assert_eq!(ada.get(&format!("/api/users/{ada_id}")).await.body["_can"], json!({ "update": true }));
+        assert_eq!(ada.get(&format!("/api/users/{bob_id}")).await.body["_can"], json!({ "update": false }));
+    })
+    .await;
+}
+// docs:end test_policy

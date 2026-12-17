@@ -295,6 +295,7 @@ pub fn build(
 
     auth::sessions(&mut api); // /api/auth/..: sign-in with a session cookie (src/auth.rs)
     auth::api_keys(&mut api); // /api/keys/..: API keys for scripts
+    api.actor(auth::load_caller); // who is asking, once per request, for the policies (src/auth.rs)
     tables::users(&mut api); // /api/users
     tables::posts(&mut api); // /api/posts
     tables::user_posts(&mut api); // /api/users/{user_id}/posts
@@ -2306,6 +2307,7 @@ users
     .show()
     .middleware(middlewares::notice_admin)
     .middleware(kervan::auth::optional("auth"))
+    .can([Action::Update]) // each answer has `_can.update`: may the caller edit this user?
     .include_spec(
         Include::new(POSTS, View::new(&posts::TABLE).hide([posts::BODY]))
             .order_by([desc(posts::CREATED_AT)])
@@ -2322,6 +2324,190 @@ users
   `has_many` rows.
 - An include or `must_exist` names a relation that starts at the resource's table; another
   table's relation is `KERVAN-E020` (include) or `KERVAN-E010` (`must_exist`).
+
+### 6.19 The actor: `api.actor(f)`, who is asking
+
+Auth (6.13) says which signed-in **user** sent a request. Your rules usually need more: the
+person row, their roles, their departments, whether they hold an admin token. That is the
+**actor**: your own struct, built by your own function, **once per request**. Kervan keeps it in
+the request; policies (6.20) read it as `ctx.actor()`, hooks and handlers as
+`ctx.req.actor::<A>()`. Nothing is guessed: no table, no column, no role is assumed.
+
+```rust golden=src/auth.rs#actor
+/// Who is asking, as this app sees them: built once per request by `load_caller`
+/// (`api.actor(..)` in `lib.rs`). Policies read it as `ctx.actor()`, hooks as
+/// `ctx.req.actor::<Caller>()`.
+#[derive(Debug, Clone)]
+pub struct Caller {
+    /// The signed-in user (`auth::optional("auth")` on the route); `None` for the admin token alone.
+    pub user_id: Option<Value>,
+    /// The request carries the server's admin token.
+    pub admin: bool,
+}
+
+/// `Ok(None)`: a visitor (no session, no admin token).
+pub async fn load_caller(ctx: ActorCtx) -> ActorResult<Caller> {
+    let admin = middlewares::has_admin_token(&ctx.req, &ctx.state);
+    let user_id = ctx
+        .req
+        .extension::<Authenticated>()
+        .map(|me| me.user_id.clone());
+    if !admin && user_id.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Caller { user_id, admin }))
+}
+```
+
+```rust golden=src/app.rs#policy_aliases
+/// The actor loader's context, a table's policy and a policy rule's context, with the actor type.
+pub type ActorCtx = kervan::policy::ActorCtx<AppState>;
+pub type Policy = kervan::policy::Policy<AppState, crate::auth::Caller>;
+pub type PolicyCtx = kervan::policy::PolicyCtx<AppState, crate::auth::Caller>;
+```
+
+```rust
+api.actor(auth::load_caller); // in build(), once
+```
+
+- The loader is `async fn(ctx: ActorCtx<S>) -> ActorResult<A>`, `ActorResult<A> = Result<Option<A>, Halt>`.
+  `ctx` has `req` (after the route's middlewares: what `auth::optional("auth")` stored is there),
+  `db` and `state`.
+  - `Ok(Some(actor))`: the request has this actor.
+  - `Ok(None)`: a visitor. `ctx.actor()` in a policy is then `401 auth.required`.
+  - `Err(..)`: the request stops with that error (a suspended account: `403`).
+- When it runs: after the middlewares and the cache lookup (a cache hit loads no actor), before
+  the transaction opens. On every route, custom routes included. `--explain` / `x-kervan-steps`
+  record `> actor <fn>`.
+- Reading it: `ctx.req.actor::<Caller>() -> Option<&Caller>`, `ctx.req.require_actor::<Caller>()`
+  (`401` when none). In unit tests: `Request::test().with_actor(caller)`.
+- The type is checked at startup, not at each request: a `Policy<_, A>` whose `A` differs from
+  what `api.actor(..)` returns, a policy with an actor type and no `api.actor(..)`, or two
+  `api.actor(..)` calls are `KERVAN-E112`. A policy that needs no actor uses `Policy<AppState, ()>`.
+- The actor needs no database table. Roles can be code (`enum Role { Admin, Editor }`) or rows,
+  as your app decides.
+
+### 6.20 Policies: `api.policy(Policy::new(&TABLE)..)`, who may write what
+
+A row scope (6.14) says which rows a client may **see** (outside it: `404`). A policy says what a
+client may **change** among them (refused: `403`). Written once per table, it runs on **every
+endpoint that writes the table**: insert, update, patch, delete, force_delete, bulk_insert,
+bulk_patch, bulk_delete, bulk_force_delete, nested resources (6.4) included. No handler calls
+it; none can forget it.
+
+```rust golden=src/tables/users.rs#users_policy
+/// Who may write a user row. Sign-up is open (the bulk import has `admin_only`); a user changes
+/// their own row and an admin any row; DELETE has the `admin_only` middleware, so its rule lets
+/// through whoever reaches it.
+pub fn policy() -> Policy {
+    Policy::new(&TABLE)
+        .create(Policy::allow)
+        .update(self_or_admin)
+        .delete(Policy::allow)
+}
+
+/// The caller's own row, or any row for an admin. A visitor is a 401 (`ctx.actor()?`).
+pub async fn self_or_admin(ctx: PolicyCtx) -> PolicyResult {
+    let me = ctx.actor()?;
+    if me.admin || me.user_id.as_ref() == ctx.item()?.get(ID) {
+        return Ok(());
+    }
+    Err(Deny::because("user.not_self").into())
+}
+```
+
+```rust golden=src/tables/posts.rs#posts_policy
+/// Who may write a post. Anyone may submit one and edit what they can see (the scope already
+/// hides other people's drafts); DELETE has `admin_only`. One column has its own rule:
+/// `published` is set by admins only, on every endpoint that writes it.
+pub fn policy() -> Policy {
+    Policy::new(&TABLE)
+        .create(Policy::allow)
+        .update(Policy::allow)
+        .delete(Policy::allow)
+        .write_column(PUBLISHED, admins_only)
+}
+
+/// Runs only when `published` is in the form: `403` with `params.column = "published"`.
+pub async fn admins_only(ctx: PolicyCtx) -> PolicyResult {
+    match ctx.actor_opt() {
+        Some(me) if me.admin => Ok(()),
+        _ => Err(Deny::because("post.publish_admins_only").into()),
+    }
+}
+```
+
+```rust
+api.policy(policy()); // in the table's function, next to api.scope(..)
+```
+
+| Rule | Runs on | `ctx.item` | `ctx.form` |
+|---|---|---|---|
+| `.create(f)` | insert, bulk_insert (each item) | `None` | the fillable fields sent |
+| `.update(f)` | update, patch, bulk_patch (each row) | the stored row | the fillable fields sent |
+| `.delete(f)` | delete, force_delete, bulk_delete, bulk_force_delete (each row) | the stored row | empty |
+| `.write_column(C, f)` | create and update, **only when `C` is in the form**, after the action's rules | as above | as above |
+
+- A rule is `async fn(ctx: PolicyCtx<S, A>) -> PolicyResult` (`Result<(), Halt>`), the same shape
+  as a hook. `ctx` has `req`, `db`, `state`, `action` (`Action::Create`/`Update`/`Delete`),
+  `item`, `form` and `column` (`Some(C)` in a column rule). Helpers: `ctx.actor()?` (`401` for a
+  visitor), `ctx.actor_opt()`, `ctx.item()?` (a `500` in a create rule: use `ctx.form`),
+  `ctx.after()` (the row as it will be: item with the form on top).
+- Several rules for one action run in order; **every one must pass**. There is no "majority" or
+  "first answer wins".
+- `Policy::allow` lets everyone through, `Policy::never` no one. Write them to say so.
+- **The answer:**
+  - `Err(Deny::because("user.not_self").into())`: `403 authorization.denied`, `params.reason`
+    = your code, plus `params.action` and, for a column rule, `params.column`. Bulk endpoints add
+    `params.id` (bulk_patch, bulk_delete) or `params.item` (bulk_insert).
+  - `Err(Deny::hidden().into())`: `404 item.not_found` with `params.table`, the same answer as a
+    row outside the scope, for a row whose existence the client must not learn.
+  - `.note("text")` on either: written to the log (`kervan::policy`, info) and the inspector,
+    never to the client.
+  - Any other `Halt` you return (`ApiError::new(StatusCode::CONFLICT, ..)`, `401`) is the answer as is.
+- **Where in the flow** (6.2): the row is found first (scope → `404`, `If-Match` → `412`), then
+  `form.fillable`, then **the policy** (`403`), then `form.validate` (`400`). A client that may not
+  write never learns which fields were wrong. Bulk endpoints ask the policy for **every row
+  before any validation or write**: one refusal writes nothing.
+- `--explain` lists `▸ authorize <fn>` per rule, and the column rules in its detail.
+- **A table with a policy** must have a rule for every write it serves, or the endpoint says why
+  it runs without one: `.skip_policy("why")` (an admin tool behind its own middleware).
+  `upsert` and link endpoints (`attach`/`detach`/`sync`, whose written table is the pivot) do not
+  run policies yet: on a table with a policy they need `.skip_policy("why")` too, and the guard
+  goes in `before_upsert` / `before_link` or a middleware (`KERVAN-E109`).
+- **Outside a request** (a job, a command, a test): `policy().check(req, db, state, action,
+  item, &form).await`. `req` is `Request::test().with_actor(caller)`. The same rules run.
+- **Custom routes** run no built-in step, so no policy runs there by itself: call
+  `policy().check(ctx.req.clone(), ctx.db.clone(), ctx.state.clone(), Action::Update, Some(&row), &form)`
+  before you write.
+
+**`.can([..])`: what the client may do with each row.** A read endpoint (paginate,
+cursor_paginate, list_all, show, search) with `.can([Action::Update, Action::Delete])` adds
+`"_can": {"update": true, "delete": false}` to every row it returns: the policy's answer for this
+caller. A web app shows the edit button from it. Only the action rules run (no form, so no
+column rules); a `401`, `403` or `404` from a rule is `false`, any other error stops the request.
+It is asked on the row as stored, before the view, and is never hidden by `?fields=` or a view.
+Each row costs one run per action: put it on the pages that show the buttons. The OpenAPI row
+schema gets `_can`, so the generated client types have it (6.12). On a table without a policy,
+or for an action the policy has no rule for: `KERVAN-E114`.
+
+```rust
+users.show().can([Action::Update]); // {"id": 7, .., "_can": {"update": true}}
+```
+
+**What a policy is not:**
+- not a visibility rule: a row the client may not see belongs in the scope (6.14), which also
+  hides it from lists, counts and includes;
+- not a validation: "`end_at` after `start_at`" is a rule (8); "only admins may set
+  `published`" is a policy;
+- not for reads: a read never asks the policy (except `.can`).
+
+**Build checks:** `KERVAN-E109` (a write the policy has no rule for, or an upsert/link endpoint on
+a table with a policy, without `.skip_policy(..)`), `KERVAN-E110` (`write_column` with a column of
+another table), `KERVAN-E111` (`write_column` on a column no endpoint has in its `fillable`),
+`KERVAN-E112` (actor type), `KERVAN-E113` (two policies for one table; `.skip_policy(..)` on an
+endpoint that writes nothing, on a table without a policy, or with an empty reason),
+`KERVAN-E114` (`.can(..)`).
 
 ## 7. Hooks and events
 
@@ -3410,6 +3596,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | concurrent MySQL upsert | `409 conflict.busy` |
 | `If-Match` does not match the row's ETag (`.version(..)`, 6.16) | `412 precondition.failed` |
 | no `If-Match` on a write with `.require_if_match()` | `428 precondition.required` |
+| a policy refused the write (6.20) | `403 authorization.denied` (`reason`, `action`; `column` for a column rule; `id` or `item` on bulk endpoints); `Deny::hidden()` is `404 item.not_found` (`table`) |
 | not signed in, or the sign-in ended | `401 auth.required` (bearer and jwt add `WWW-Authenticate: Bearer`); `401 auth.expired` (a JWT past its `exp`) |
 | sign-in | `401 auth.invalid_credentials` (unknown login and wrong password alike); `403 auth.unverified`; `401 auth.refresh_invalid`, `auth.refresh_reused`; `400 auth.token_invalid` (reset or verification token) |
 | a cookie request from a site not in `trusted_origins` | `403 auth.csrf` |
@@ -3487,6 +3674,12 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E106 | `.version(..)` without `api.etag_secret(..)`, or a secret under 32 bytes |
 | KERVAN-E107 | a bulk endpoint without `.max_items(n)` or `.unlimited("why")`, with both, with `n` outside 1 to 10 000, or an empty reason |
 | KERVAN-E108 | `bulk_patch`, `bulk_delete` or `bulk_force_delete` on a resource with `.require_if_match()` |
+| KERVAN-E109 | a write endpoint on a table whose policy has no rule for its action, or an `upsert`/link endpoint on a table with a policy, without `.skip_policy("why")` (6.20) |
+| KERVAN-E110 | `Policy::write_column` with a column of another table |
+| KERVAN-E111 | `Policy::write_column` on a column no endpoint of the table has in its `fillable` |
+| KERVAN-E112 | actor: two `api.actor(..)` calls, a policy whose actor type has no `api.actor(..)`, or a type different from the loader's (6.19) |
+| KERVAN-E113 | two policies for one table; `.skip_policy(..)` on an endpoint that writes nothing, on a table without a policy, or with an empty reason |
+| KERVAN-E114 | `.can(..)` on a table without a policy, or with an action the policy has no rule for |
 | KERVAN-E065 | MCP tokens: a scope without `mcp_auth`, `mcp_auth` without profiles, a `public_url` or authorization server that is not https (or has a path), no authorization server |
 
 ## 10.1 Database URLs and TLS
@@ -3585,6 +3778,9 @@ These are planned but not built:
 | a hook that returns `TaskResult`, or an event that returns `HookResult` | compile error | hooks return `HookResult<C>`, events return `TaskResult` |
 | closure without a type: `.before_insert(\|ctx\| ..)` | `type annotations needed` | write a named `async fn` |
 | `.transaction()` not found | trait not in scope | `use kervan::prelude::*;` |
+| a write rule ("only the owner edits") in a `before_update` hook or a custom route | bulk_patch, patch or a new endpoint skips it | a policy (6.20): it runs on every endpoint that writes the table |
+| hiding rows with a policy | the rows still show in lists, counts and includes | a row scope (6.14); a policy answers writes only |
+| `ctx.actor()` with a `Policy<_, Caller>` but no `api.actor(..)` | `KERVAN-E112` at startup | `api.actor(load_caller)` once in `build()` |
 | `.fillable(..)` not found in a preset | `impl Endpoint` has no body methods | take `&mut impl WriteEndpoint` |
 | `users.insert()` written twice | `KERVAN-E030` at startup | one statement per endpoint; append settings in that statement |
 | `paginate()` with no argument | compile error | `paginate(PAGINATE_DEFAULTS)` (section 9) |

@@ -27,6 +27,8 @@ pub(crate) struct Runtime<S> {
     pub stopping: std::sync::atomic::AtomicBool,
     /// `Api::health(..)` and the prefix it lives under.
     pub health: Option<(Arc<crate::health::Health<S>>, String)>,
+    /// `Api::actor(..)`.
+    pub actor: Option<crate::policy::ActorLoader>,
 }
 
 /// A checked application. Serve it, print its routes, or test it.

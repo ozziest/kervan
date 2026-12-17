@@ -6,7 +6,7 @@ use kervan::prelude::*;
 use kervan::rules::{integer, max, min, required};
 use kervan::schema::Relation;
 
-use crate::app::{Api, ScopeCtx};
+use crate::app::{Api, Policy, PolicyCtx, ScopeCtx};
 use crate::middlewares::{self, Admin};
 use crate::schema::posts::{BODY, CREATED_AT, DELETED_AT, ID, PUBLISHED, TABLE, TITLE, UPDATED_AT, USER_ID};
 use crate::schema::{tags, users};
@@ -50,10 +50,32 @@ pub async fn visible_posts(ctx: ScopeCtx) -> ScopeResult {
 }
 // docs:end visible_posts
 
+// docs:start posts_policy
+/// Who may write a post. Anyone may submit one and edit what they can see (the scope already
+/// hides other people's drafts); DELETE has `admin_only`. One column has its own rule:
+/// `published` is set by admins only, on every endpoint that writes it.
+pub fn policy() -> Policy {
+    Policy::new(&TABLE)
+        .create(Policy::allow)
+        .update(Policy::allow)
+        .delete(Policy::allow)
+        .write_column(PUBLISHED, admins_only)
+}
+
+/// Runs only when `published` is in the form: `403` with `params.column = "published"`.
+pub async fn admins_only(ctx: PolicyCtx) -> PolicyResult {
+    match ctx.actor_opt() {
+        Some(me) if me.admin => Ok(()),
+        _ => Err(Deny::because("post.publish_admins_only").into()),
+    }
+}
+// docs:end posts_policy
+
 pub fn posts(api: &mut Api) {
     // docs:start posts_scope
     api.scope(&TABLE, visible_posts); // every query on `posts` below, and in other files, gets it
     // docs:end posts_scope
+    api.policy(policy()); // every write on `posts`: these endpoints, `/users/{id}/posts`, bulk
 
     // docs:start posts_soft_delete
     let posts = api.resource("posts", &TABLE);

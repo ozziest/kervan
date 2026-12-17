@@ -2,8 +2,8 @@ use axum::http::StatusCode;
 use serde_json::{Map, Value};
 
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, base_query, check_parents, include_steps, load_includes, parents_steps,
-    present_all, scope_query, slot_steps, step, view_steps,
+    Deleted, Outcome, Step, attach_can, base_detail, base_query, can_answers, can_steps, check_parents, include_steps,
+    load_includes, parents_steps, present_all, scope_query, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, ListQuery, ResourceCtx};
 use crate::endpoints::Search;
@@ -136,7 +136,17 @@ pub async fn search<S: Send + Sync + 'static>(
     let ctx = cfg.after_query.run(ctx.into_result(result)).await?;
 
     let fields = ctx.conditions.fields.as_deref();
+    let answers = can_answers(
+        &cfg.common.policies,
+        &cfg.common.can,
+        ctx.endpoint.table.name,
+        &ctx.req,
+        &ctx.db,
+        &ctx.result.data,
+    )
+    .await?;
     let mut data = present_all(&cfg.common.presenter, &ctx.result.data, &ctx.req, fields)?;
+    attach_can(&mut data, answers);
     if !cfg.highlight.is_empty() {
         step("search.highlight");
         for row in &mut data {
@@ -262,6 +272,7 @@ pub fn describe_search<S: Send + Sync + 'static>(cfg: &Search<S>, info: &Endpoin
     ));
     steps.extend(include_steps(&cfg.query));
     steps.extend(slot_steps(&cfg.after_query));
+    steps.extend(can_steps(&cfg.common.can));
     steps.extend(view_steps(&cfg.common.presenter));
     if !cfg.highlight.is_empty() {
         let names: Vec<&str> = cfg.highlight.iter().map(|c| c.name).collect();

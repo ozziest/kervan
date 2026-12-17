@@ -94,6 +94,7 @@ fn built_in<S: 'static>(
     }
     // Deletes return no rows: nothing to register.
     let row = if route.endpoint.presenter().is_some() { row_of(components, route, info) } else { Value::Null };
+    let row = policy(&mut op, errors, route, info, row);
     match &route.endpoint {
         EndpointDef::Insert(e) => writes::insert(&mut op, components, errors, e, row),
         EndpointDef::Upsert(e) => writes::upsert(&mut op, components, errors, e, row),
@@ -121,6 +122,40 @@ fn built_in<S: 'static>(
         value["description"] = json!(op.lines.join("\n\n"));
     }
     value
+}
+
+/// `Api::policy`: a write the table's policy guards may answer 403; `.can(..)` adds `_can` to
+/// each row.
+fn policy<S: 'static>(op: &mut Op<'_>, errors: &Errors, route: &Route<S>, info: &EndpointInfo, row: Value) -> Value {
+    let Some((policies, can)) = route.endpoint.policy_parts() else { return row };
+    if policies.get(route.endpoint.table_written(info)).is_none() {
+        return row;
+    }
+    if let Some(action) = route.endpoint.policy_action() {
+        op.line(format!(
+            "The table's policy decides who may {} here: a refusal is `403` with code \
+             `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a \
+             column rule).",
+            action.as_str()
+        ));
+        op.respond("403", errors.error("The policy does not allow this write."));
+        return row;
+    }
+    if can.is_empty() || row.is_null() {
+        return row;
+    }
+    let names: Vec<&str> = can.iter().map(|a| a.as_str()).collect();
+    op.line(format!("Each row has `_can`: whether the caller may {} it, by the table's policy.", names.join(" / ")));
+    let properties: serde_json::Map<String, Value> = names
+        .iter()
+        .map(|n| (n.to_string(), json!({ "type": "boolean" })))
+        .collect();
+    let required: Vec<&str> = names.clone();
+    json!({ "allOf": [row, {
+        "type": "object",
+        "properties": { "_can": { "type": "object", "properties": properties, "required": required, "additionalProperties": false } },
+        "required": ["_can"],
+    }] })
 }
 
 /// The `$ref` of the rows the endpoint returns.

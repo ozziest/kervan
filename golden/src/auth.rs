@@ -14,7 +14,8 @@ use kervan::prelude::*;
 use kervan::rate_limit::RateLimit;
 use kervan::rules::{max, required};
 
-use crate::app::{Api, AuthCtx, RequestCtx, TokenMail};
+use crate::app::{ActorCtx, Api, AuthCtx, RequestCtx, TokenMail};
+use crate::middlewares;
 use crate::schema::{auth_sessions, users};
 use crate::shared::public_user;
 
@@ -41,6 +42,32 @@ pub const SESSIONS: SessionTable = SessionTable {
     used_at: auth_sessions::USED_AT,
 };
 // docs:end auth_tables
+
+// docs:start actor
+/// Who is asking, as this app sees them: built once per request by `load_caller`
+/// (`api.actor(..)` in `lib.rs`). Policies read it as `ctx.actor()`, hooks as
+/// `ctx.req.actor::<Caller>()`.
+#[derive(Debug, Clone)]
+pub struct Caller {
+    /// The signed-in user (`auth::optional("auth")` on the route); `None` for the admin token alone.
+    pub user_id: Option<Value>,
+    /// The request carries the server's admin token.
+    pub admin: bool,
+}
+
+/// `Ok(None)`: a visitor (no session, no admin token).
+pub async fn load_caller(ctx: ActorCtx) -> ActorResult<Caller> {
+    let admin = middlewares::has_admin_token(&ctx.req, &ctx.state);
+    let user_id = ctx
+        .req
+        .extension::<Authenticated>()
+        .map(|me| me.user_id.clone());
+    if !admin && user_id.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Caller { user_id, admin }))
+}
+// docs:end actor
 
 /// The web app's origin: changing requests that carry the session cookie must come from it.
 const WEB_APP: &str = "http://localhost:5173";

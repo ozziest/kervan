@@ -13,6 +13,7 @@ use crate::error::Halt;
 use crate::etag::WriteGuard;
 use crate::form;
 use crate::http::Response;
+use crate::policy::{Action, with_param};
 
 /// `PATCH /{path}/bulk` `{"ids": [..], "set": {..}}`, always in one transaction.
 ///
@@ -22,6 +23,7 @@ use crate::http::Response;
 ///    `> scope`         [Api::scope]
 /// 3. `query.find`      every id must be found → 404 `item.not_found` with `params.missing`
 /// 4. `form.fillable`   `set` → form, only fillable keys
+///    ▸ authorize       [Api::policy] update rules + rules of the columns in `set`, every row → 403 with `params.id`
 ///
 ///    For every row, before anything is written:
 /// 5. `form.validate`   rules on {row + form}, column types on the form
@@ -59,6 +61,15 @@ pub async fn bulk_patch<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bul
     let req = ctx.req.clone().with_body(set);
     step("form.fillable");
     let mut form = form::pick(&req, &cfg.form)?;
+
+    // The policy first, for every row: a refused row stops the request before any validation.
+    for (row, id) in rows.iter().zip(&ids.json) {
+        cfg.common
+            .policies
+            .authorize(table.name, &req, &ctx.db, Action::Update, Some(row), &form)
+            .await
+            .map_err(|halt| with_param(halt, "id", id.clone()))?;
+    }
 
     // Every row is checked before the first write: one failing row writes nothing.
     let mut errors = ItemErrors::default();
@@ -125,6 +136,7 @@ pub fn describe_bulk_patch<S: Send + Sync + 'static>(cfg: &BulkPatch<S>, info: &
     let mut steps = parents_steps(parents, &cfg.common.row_scopes);
     steps.extend(find_steps(info, &cfg.limit, Deleted::Hidden, parents, &cfg.common.scope, &cfg.common.row_scopes));
     steps.push(Step::new("form.fillable", format!("set: {}", fillable_detail(&cfg.form))));
+    steps.extend(cfg.common.policies.steps(info.table.name, Action::Update));
     steps.push(Step::new(
         "form.validate",
         format!("{} · rules see row + set · every row before any write", validate_detail(cfg.form.rules())),

@@ -23,7 +23,7 @@ async fn drafts_are_hidden_from_readers() {
         assert_eq!(draft.status, 201, "{}", draft.text);
         assert_eq!(draft.body["published"], false, "database default");
         let live = env
-            .client
+            .admin
             .post("/api/posts", json!({ "user_id": user, "title": "Live", "body": "...", "published": true }))
             .await;
 
@@ -77,7 +77,7 @@ async fn the_author_must_exist() {
             .await;
         assert_eq!(r.body["errors"]["user_id"][0]["code"], "integer", "a rule, before the type check");
         let r = env
-            .client
+            .admin
             .post("/api/posts", json!({ "user_id": 1, "title": "Hi", "body": "x", "published": "yes" }))
             .await;
         assert_eq!(r.body["errors"]["published"][0]["message"], "The published must be true or false.");
@@ -92,7 +92,7 @@ async fn deleted_posts_disappear_until_forced_out() {
     each_backend(|env| async move {
         let user = author(&env).await;
         let post = env
-            .client
+            .admin
             .post("/api/posts", json!({ "user_id": user, "title": "Old", "body": "...", "published": true }))
             .await;
         let path = format!("/api/posts/{}", post.body["id"].as_i64().unwrap_or_default());
@@ -115,7 +115,7 @@ async fn a_users_posts_live_under_the_user() {
         let ada = author(&env).await;
         let path = format!("/api/users/{ada}/posts");
         let r = env
-            .client
+            .admin
             .post(&path, json!({ "title": "Mine", "body": "...", "published": true, "user_id": 999 }))
             .await;
         assert_eq!((r.status, &r.body["user_id"]), (201, &json!(ada)), "[{}] {}", env.backend, r.text);
@@ -133,7 +133,7 @@ async fn readers_can_sort_filter_and_pick_fields() {
         let ada = author(&env).await;
         for title in ["First", "Second"] {
             let body = json!({ "user_id": ada, "title": title, "body": "...", "published": true });
-            assert_eq!(env.client.post("/api/posts", body).await.status, 201);
+            assert_eq!(env.admin.post("/api/posts", body).await.status, 201);
         }
         let list = env.client.get("/api/posts?fields=title").await;
         assert_eq!(
@@ -158,7 +158,7 @@ async fn a_post_can_bring_its_author() {
     each_backend(|env| async move {
         let ada = author(&env).await;
         let body = json!({ "user_id": ada, "title": "Hello", "body": "...", "published": true });
-        let post = env.client.post("/api/posts", body).await.body["id"].clone();
+        let post = env.admin.post("/api/posts", body).await.body["id"].clone();
 
         let r = env
             .client
@@ -183,7 +183,7 @@ async fn post_writes_refuse_unknown_keys() {
         assert_eq!(r.body["errors"]["views"][0]["code"], "not_allowed");
 
         let post = env
-            .client
+            .admin
             .post("/api/posts", json!({ "user_id": ada, "title": "Hello", "body": "x", "published": true }))
             .await;
         let path = format!("/api/posts/{}", post.body["id"]);
@@ -209,7 +209,7 @@ async fn the_list_can_bring_authors() {
     each_backend(|env| async move {
         let ada = author(&env).await;
         let body = json!({ "user_id": ada, "title": "Hello", "body": "...", "published": true });
-        assert_eq!(env.client.post("/api/posts", body).await.status, 201);
+        assert_eq!(env.admin.post("/api/posts", body).await.status, 201);
 
         let r = env.client.get("/api/posts?with=author").await;
         assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
@@ -229,7 +229,7 @@ async fn published_posts_can_be_searched() {
             ("Rust draft", "Not ready.", false),
         ] {
             let r = env
-                .client
+                .admin
                 .post("/api/posts", json!({ "user_id": user, "title": title, "body": body, "published": published }))
                 .await;
             assert_eq!(r.status, 201, "{}", r.text);
@@ -392,7 +392,7 @@ async fn a_signed_in_author_also_sees_their_own_drafts() {
             [(ada_id, "Ada draft", false), (other, "Other draft", false), (other, "Live", true)]
         {
             let r = env
-                .client
+                .admin
                 .post("/api/posts", json!({ "user_id": user, "title": title, "body": "...", "published": published }))
                 .await;
             assert_eq!(r.status, 201, "{}", r.text);
@@ -417,6 +417,43 @@ async fn a_signed_in_author_also_sees_their_own_drafts() {
         assert_eq!(titles(&env.client.get("/api/posts").await.body), ["Live"], "[{}] a visitor", env.backend);
         let found = ada.get("/api/posts/search?text=draft").await;
         assert_eq!(titles(&found.body), ["Ada draft"], "[{}] {}", env.backend, found.text);
+    })
+    .await;
+}
+
+/// `posts::policy`: `published` is written by admins only, on every endpoint. A visitor may
+/// still submit a draft, and edit the title of a post they can see.
+#[tokio::test]
+async fn only_admins_publish() {
+    each_backend(|env| async move {
+        let ada = author(&env).await;
+        let r = env
+            .client
+            .post("/api/posts", json!({ "user_id": ada, "title": "Draft", "body": "..." }))
+            .await;
+        assert_eq!(r.status, 201, "[{}] a draft: {}", env.backend, r.text);
+        let r = env
+            .client
+            .post("/api/posts", json!({ "user_id": ada, "title": "Live", "body": "...", "published": true }))
+            .await;
+        assert_eq!(r.status, 403, "[{}] {}", env.backend, r.text);
+        assert_eq!(
+            r.body["params"],
+            json!({ "reason": "post.publish_admins_only", "action": "create", "column": "published" })
+        );
+
+        let live = env
+            .admin
+            .post("/api/posts", json!({ "user_id": ada, "title": "Live", "body": "...", "published": true }))
+            .await;
+        let path = format!("/api/posts/{}", live.body["id"]);
+        let r = env.client.patch(&path, json!({ "published": false })).await;
+        assert_eq!((r.status, r.body["params"]["column"].clone()), (403, json!("published")), "[{}]", env.backend);
+        let r = env
+            .client
+            .patch(&path, json!({ "title": "Live again" }))
+            .await;
+        assert_eq!(r.status, 200, "[{}] the column rule runs only for `published`: {}", env.backend, r.text);
     })
     .await;
 }
