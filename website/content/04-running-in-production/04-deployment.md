@@ -34,7 +34,7 @@ docker run -p 3000:3000 -e DATABASE_URL my-api
 
 `.dockerignore` keeps `.env`, the local database files and `target/` out of the image. The image
 builds only from what is inside the project folder, so a `kervan = { path = ".." }` outside it is
-not found. Use the crates.io version (`kervan = "0.0.2"`, what `kervan new` writes) for the
+not found. Use the crates.io version (`kervan = "0.0.3"`, what `kervan new` writes) for the
 image.
 
 ## Environment
