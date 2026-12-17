@@ -165,6 +165,10 @@ pub(crate) fn routes<S>(routes: &mut [Route<S>], policies: &Policies) -> Vec<Bui
         if skip.is_none() {
             *slot = policies.clone();
         }
+        if let EndpointDef::Insert(insert) = &mut route.endpoint {
+            errors.extend(nested(&at, &insert.nested, policies));
+            insert.nested_policies = policies.clone();
+        }
     }
 
     for table in policies.tables() {
@@ -182,6 +186,43 @@ pub(crate) fn routes<S>(routes: &mut [Route<S>], policies: &Policies) -> Vec<Bui
                     "remove the rule, or make the column fillable on the endpoint that should write it.",
                 ));
             }
+        }
+    }
+    errors
+}
+
+/// A nested relation writes rows of other tables: their policies run (E109 when one has no rule
+/// to ask). A through relation writes pivot rows, which no policy can guard yet.
+fn nested(at: &str, list: &[crate::endpoints::Nested], policies: &Policies) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    for nested in list {
+        let here = format!("{at} · nested {}", nested.name());
+        if nested.create.is_some() {
+            let table = nested.view.table.name;
+            if let Some(policy) = policies.get(table)
+                && policy.names.of(crate::policy::Action::Create).is_empty()
+            {
+                errors.push(BuildError::new(
+                    "KERVAN-E109",
+                    here.clone(),
+                    format!("`{}` creates rows of `{table}`, whose policy has no create rule", nested.name()),
+                    "add `.create(f)` to that policy (`Policy::allow` lets everyone through).",
+                ));
+            }
+        }
+        if let Some(pivot) = nested.relation.pivot
+            && policies.get(pivot.table()).is_some()
+        {
+            errors.push(BuildError::new(
+                "KERVAN-E109",
+                here,
+                format!(
+                    "`{}` writes rows of `{}`, which has a policy: nested links do not run policies yet",
+                    nested.name(),
+                    pivot.table()
+                ),
+                "write the links with a link endpoint (`.through(..)`) instead, guarded by its hooks.",
+            ));
         }
     }
     errors

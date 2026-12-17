@@ -109,6 +109,13 @@ runs after `after_query` and before `before_delete`.
 any validation or write. One refusal writes nothing; the error names the row with `params.id`
 (bulk_patch, bulk_delete) or `params.item` (bulk_insert).
 
+An insert with [nested writes](../02-core-concepts/12-nested-writes.md) also runs, for each new
+related row, the `create` rules of **that row's table**, on that row's fields, right after the
+row's own policy and before validation. `.skip_policy(..)` on the endpoint does not skip them: it
+covers the endpoint's own table only. A related table whose policy has no `create` rule, or a
+nested through relation whose pivot table has a policy, stops the app at startup
+(`KERVAN-E109`). Linking an existing row asks no policy: nothing is written to its table.
+
 `--explain` lists each rule as `▸ authorize self_or_admin`.
 
 ## Asking before a click: `.can`

@@ -5,7 +5,7 @@ use super::shared::{
 };
 use crate::context::{BeforeInsert, EndpointInfo, ResourceCtx};
 use crate::endpoints::Insert;
-use crate::error::Halt;
+use crate::error::{ApiError, Halt};
 use crate::form;
 use crate::http::Response;
 use crate::policy::Action;
@@ -15,12 +15,17 @@ use crate::policy::Action;
 /// 0. `parents.check`   [Resource::under] → 404
 /// 1. `form.fillable`   body → form, only fillable keys
 ///    ▸ authorize       [Api::policy] create rules, then the rules of the columns sent → 403
-/// 2. `form.validate`   rules + column types → 400 `{ errors }`
+///    ▸ authorize       [.nested] each related row to create: its own table's create rules → 403
+/// 2. `form.validate`   rules + column types, of the row and of each related row → 400 `{ errors }`
+///    `nested.check`    [.nested] each key to link is a row the client may see → 400
 ///    `form.bind_parent` [Resource::under] form[link] = URL value
 /// 3. `form.references` [.must_exist] → 400 `{ errors }`
 /// 4. `form.timestamps` [.timestamps]
 /// 5. ▸ before_insert   ctx: BeforeInsert
+///    `nested.<name>`   [.nested has_one] INSERT the related row (or take the linked one),
+///    its key goes into the foreign key
 /// 6. `action.insert`   INSERT .. RETURNING all columns → item
+///    `nested.<name>`   [.nested has_many / through] INSERT the related rows / pivot rows
 /// 7. ▸ after_insert    ctx: AfterInsert
 ///    `view`            [.view | Resource::view | Api::map_records]
 /// 8. respond 201 with the item; after_commit events are handed to the wrapper
@@ -30,15 +35,30 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents, &cfg.common.row_scopes).await?;
 
     step("form.fillable");
-    let mut form = form::pick(&ctx.req, &cfg.form)?;
+    let nested_keys: Vec<&str> = cfg.nested.iter().map(|n| n.name()).collect();
+    let mut form = form::pick_with(&ctx.req, &cfg.form, &nested_keys)?;
 
     cfg.common
         .policies
         .authorize(table.name, &ctx.req, &ctx.db, Action::Create, None, &form)
         .await?;
 
+    let mut errors = Vec::new();
+    let mut entries = super::nested::parse(ctx.req.body(), &cfg.nested, &mut errors);
+    if !entries.is_empty() {
+        super::nested::authorize(&entries, &cfg.nested_policies, &ctx.req, &ctx.db).await?;
+    }
+
     step("form.validate");
-    form::validate(table, cfg.form.rules(), &form, &ctx.req)?;
+    errors.splice(0..0, form::field_errors(table, cfg.form.rules(), &form, &form, &ctx.req));
+    super::nested::validate(&entries, &ctx.req, &mut errors);
+    if errors.is_empty() && cfg.nested.iter().any(|n| n.link) {
+        step("nested.check");
+        super::nested::check(&mut entries, &cfg.common.row_scopes, &ctx.req, &ctx.db, &mut errors).await?;
+    }
+    if !errors.is_empty() {
+        return Err(ApiError::validation(errors).into());
+    }
 
     if let Some(link) = parent {
         step("form.bind_parent");
@@ -56,14 +76,20 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
     }
 
     let ctx = BeforeInsert { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, form };
-    let ctx = cfg.before_insert.run(ctx).await?;
+    let mut ctx = cfg.before_insert.run(ctx).await?;
+
+    let mut written = Vec::new();
+    super::nested::write_before(&entries, &ctx.db, &mut ctx.form, &mut written).await?;
 
     step("action.insert");
     let item = ctx.db.insert_row(table, &ctx.form).await?;
 
-    let ctx = cfg.after_insert.run(ctx.into_after(item)).await?;
+    super::nested::write_after(&entries, &ctx.db, &item, &mut written).await?;
 
-    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
+    let ctx = cfg.after_insert.run(ctx.into_after(item, written)).await?;
+
+    let mut body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
+    super::nested::present(&cfg.nested, &ctx.nested, &ctx.req, &mut body)?;
     Ok(Outcome {
         response: super::shared::with_etag(
             Response::json(StatusCode::CREATED, body),
@@ -87,7 +113,18 @@ pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, info: &Endpoin
     let mut steps = parents_steps(parents, &cfg.common.row_scopes);
     steps.push(Step::new("form.fillable", fillable_detail(&cfg.form)));
     steps.extend(cfg.common.policies.steps(info.table.name, Action::Create));
+    for nested in &cfg.nested {
+        if nested.create.is_some() {
+            steps.extend(
+                cfg.nested_policies
+                    .steps(nested.view.table.name, Action::Create),
+            );
+        }
+    }
     steps.push(Step::new("form.validate", validate_detail(cfg.form.rules())));
+    if cfg.nested.iter().any(|n| n.link) {
+        steps.push(Step::new("nested.check", "keys to link are rows the client may see → 400"));
+    }
     if let Some(parent) = parents.last()
         && let (Some(link), Some(param)) = (parent.link, parent.param)
     {
@@ -100,7 +137,21 @@ pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, info: &Endpoin
         steps.push(Step::new("form.timestamps", format!("{}, {}", created.name, updated.name)));
     }
     steps.extend(slot_steps(&cfg.before_insert));
+    for nested in cfg
+        .nested
+        .iter()
+        .filter(|n| n.kind == crate::schema::RelationKind::HasOne)
+    {
+        steps.push(Step::new(format!("nested.{}", nested.name()), super::nested::describe(nested)));
+    }
     steps.push(Step::new("action.insert", "INSERT .. RETURNING *"));
+    for nested in cfg
+        .nested
+        .iter()
+        .filter(|n| n.kind != crate::schema::RelationKind::HasOne)
+    {
+        steps.push(Step::new(format!("nested.{}", nested.name()), super::nested::describe(nested)));
+    }
     steps.extend(slot_steps(&cfg.after_insert));
     steps.extend(view_steps(&cfg.common.presenter));
     steps

@@ -82,6 +82,19 @@ for await (const page of api.resource("feed").cursor().perPage(50).pages()) {
 A body is the endpoint's fillable columns, or `FormData` for a file upload. `upsert` tells you
 whether the row was created. Nested resources follow the segments you declared with `.under(..)`.
 
+## Nested writes
+
+An insert with [nested writes](../02-core-concepts/12-nested-writes.md) takes the relation keys in
+the same body, and the row it returns has them. Both are in the generated types: the body key is
+typed by the `.create([..])` columns (or the key type, for links), and the result key is optional,
+because it is there only when the body sent it.
+
+```ts golden=client/example.ts#client_nested
+```
+
+A failed related row is a `validation` error whose field names are paths: `author.email`,
+`comments.1.body`. Nothing was written.
+
 ## Bulk writes
 
 Where the API has [bulk endpoints](../02-core-concepts/11-bulk-operations.md), the resource has

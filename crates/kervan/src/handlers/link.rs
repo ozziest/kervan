@@ -217,7 +217,7 @@ fn keys(rows: &[crate::record::Record], column: Column) -> Vec<Value> {
 }
 
 /// Keys compare by value, whatever JSON shape they came in (`10` and `10` from two sources).
-fn same(a: &Value, b: &Value) -> bool {
+pub(crate) fn same(a: &Value, b: &Value) -> bool {
     a == b || a.to_string().trim_matches('"') == b.to_string().trim_matches('"')
 }
 
@@ -233,7 +233,7 @@ fn missing(from: &[Value], other: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-fn dedup(list: &[Value]) -> Vec<Value> {
+pub(crate) fn dedup(list: &[Value]) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for v in list {
         if !contains(&out, v) {
@@ -243,12 +243,12 @@ fn dedup(list: &[Value]) -> Vec<Value> {
     out
 }
 
-fn typed_one(column: Column, value: &Value) -> Result<SqlValue, Halt> {
+pub(crate) fn typed_one(column: Column, value: &Value) -> Result<SqlValue, Halt> {
     to_typed(column, value)
         .map_err(|e| Halt::internal(format!("link: {value} does not fit {}: {}", column.qualified(), e.message())))
 }
 
-fn typed_all(column: Column, values: &[Value]) -> Result<Vec<SqlValue>, Halt> {
+pub(crate) fn typed_all(column: Column, values: &[Value]) -> Result<Vec<SqlValue>, Halt> {
     values.iter().map(|v| typed_one(column, v)).collect()
 }
 

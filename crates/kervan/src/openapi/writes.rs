@@ -28,7 +28,8 @@ pub(crate) fn insert<S>(op: &mut Op<'_>, components: &mut Components, errors: &E
         }
     }
     references(op, &mut notes, &e.references);
-    write(op, components, errors, &e.form, true, notes);
+    let (extra, row) = super::nested::document(op, components, &e.nested, row);
+    write_with(op, components, errors, &e.form, true, notes, extra);
     op.respond("201", json_body("The created item.", row));
 }
 
@@ -187,8 +188,20 @@ fn write(
     list_required: bool,
     notes: Vec<(Column, String)>,
 ) {
+    write_with(op, components, errors, form, list_required, notes, serde_json::Map::new());
+}
+
+fn write_with(
+    op: &mut Op<'_>,
+    components: &mut Components,
+    errors: &Errors,
+    form: &Form,
+    list_required: bool,
+    notes: Vec<(Column, String)>,
+    extra: serde_json::Map<String, Value>,
+) {
     let name = format!("{}.body", op.name);
-    op.value["requestBody"] = body::request_body(components, &name, &Body { form, list_required, notes });
+    op.value["requestBody"] = body::request_body(components, &name, &Body { form, list_required, notes, extra });
     op.respond("400", errors.invalid());
     op.respond("413", errors.error("The body (or one uploaded file) is too large."));
 }

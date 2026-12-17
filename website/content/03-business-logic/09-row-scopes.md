@@ -135,6 +135,9 @@ Every query Kervan makes **for a client** on that table:
 - `bulk_patch`, `bulk_delete` and `bulk_force_delete`: an id outside the scope is a missing id, `404` with
   `params.missing`, and nothing is written.
 - Links (`attach`, `detach`, `sync`): only rows inside the scope are linked or unlinked.
+- [Nested writes](../02-core-concepts/12-nested-writes.md) that link (`{"author": {"id": 5}}`,
+  `{"tags": [1, 2]}`): a key outside the related table's scope is a `reference` error, as if the
+  row did not exist.
 - `search`: the database and the search engine both get it, so pages and totals are right (see
   below).
 - Includes: `?with=posts` on a user brings only the posts the caller may see.

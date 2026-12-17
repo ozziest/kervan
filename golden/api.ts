@@ -148,7 +148,23 @@ export interface Schemas {
     updated_at: string | null;
     deleted_at: string | null;
   };
-  /** Keys that are not fillable are refused (400). */
+  "tags": {
+    id: number;
+    name: string;
+  };
+  "posts.nested_tags": {
+    id: number;
+    user_id: number;
+    title: string;
+    body: string;
+    published: boolean;
+    created_at: string | null;
+    updated_at: string | null;
+    deleted_at: string | null;
+    /** Only when the body sends `tags`. */
+    tags?: Schemas["tags"][];
+  };
+  /** Keys that are not listed are refused (400). */
   "posts.insert.body": {
     /** Rules: required, min(3), max(200). */
     title: string;
@@ -157,10 +173,8 @@ export interface Schemas {
     published?: boolean;
     /** Rules: required, integer. When set, must be an existing `users.id`. */
     user_id: number;
-  };
-  "tags": {
-    id: number;
-    name: string;
+    /** Keys of existing `tags` rows the client may see. */
+    tags?: number[];
   };
   "tags.with_post_tags": {
     id: number;
@@ -210,7 +224,7 @@ export interface Schemas {
     /** Only when `with` asks for `tags`. */
     tags?: Schemas["tags.with_post_tags"][];
   };
-  /** Keys that are not fillable are refused (400). */
+  /** Keys that are not listed are refused (400). */
   "posts.update.body": {
     /** Rules: required, min(3), max(200). */
     title: string;
@@ -218,7 +232,7 @@ export interface Schemas {
     body: string;
     published?: boolean;
   };
-  /** Keys that are not fillable are refused (400). */
+  /** Keys that are not listed are refused (400). */
   "posts.patch.body": {
     /** Rules: required, min(3), max(200). */
     title?: string;
@@ -356,7 +370,7 @@ export type Api = {
     id: number;
     insert: {
       body: Schemas["posts.insert.body"];
-      row: Schemas["posts"];
+      row: Schemas["posts.nested_tags"];
     };
     paginate: {
       row: Schemas["posts.with_author.with_tags.partial"];

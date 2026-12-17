@@ -56,6 +56,7 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
         EndpointDef::Insert(e) => {
             form(at, table, &e.form, &mut errors);
             references(at, table, &e.references, &mut errors);
+            super::nested_checks::nested(at, table, &e.form, &e.nested, &mut errors);
             if let Some((created, updated)) = e.timestamps {
                 timestamp_column(at, table, "timestamps", created, &mut errors);
                 timestamp_column(at, table, "timestamps", updated, &mut errors);
@@ -249,7 +250,7 @@ pub(crate) fn secrets(
         .collect()
 }
 
-fn form(at: &str, table: &Table, form: &Form, errors: &mut Vec<BuildError>) {
+pub(super) fn form(at: &str, table: &Table, form: &Form, errors: &mut Vec<BuildError>) {
     for column in form.fillable_columns() {
         belongs(at, table, "fillable", *column, errors);
     }
@@ -318,7 +319,7 @@ fn belongs(at: &str, table: &Table, what: &str, column: Column, errors: &mut Vec
 }
 
 /// KERVAN-E016: timestamps/touch columns must be `Timestamp` columns.
-fn timestamp_column(at: &str, table: &Table, what: &str, column: Column, errors: &mut Vec<BuildError>) {
+pub(super) fn timestamp_column(at: &str, table: &Table, what: &str, column: Column, errors: &mut Vec<BuildError>) {
     belongs(at, table, what, column, errors);
     if table.contains(&column) && column.ty != ColumnType::Timestamp {
         errors.push(BuildError::new(

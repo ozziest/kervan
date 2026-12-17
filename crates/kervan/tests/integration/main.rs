@@ -37,6 +37,7 @@ mod middleware;
 mod migrations;
 mod more_rules;
 mod nested;
+mod nested_writes;
 mod no_inlined_values;
 mod openapi;
 mod openapi_documented;

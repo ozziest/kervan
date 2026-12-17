@@ -83,6 +83,12 @@ export async function examples() {
   await api.request("GET", "health"); // a custom route
   // docs:end client_write
 
+  // docs:start client_nested
+  // POST /api/posts with `tags`: the post and its tag links in one request, one transaction.
+  const tagged = await api.resource("posts").insert({ title: "Tagged", body: "..", user_id: 7, tags: [1, 2] });
+  tagged.tags?.map((t) => t.name); // the linked tags, typed; absent when the body did not send `tags`
+  // docs:end client_nested
+
   // docs:start client_bulk
   // One request, one transaction, all or none (the routes are admin-only in the golden app).
   const users = await api.resource("users").bulkInsert([

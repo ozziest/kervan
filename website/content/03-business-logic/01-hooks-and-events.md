@@ -71,7 +71,7 @@ context also has `req`, `db`, `state` and `endpoint`.
 | list_all | `after_query` | `AllResult` | `conditions`, `result` |
 | show | `before_query` / `after_query` | `ShowQuery` / `ShowResult` | `query`, `conditions` / `conditions`, `item` |
 | update, patch, delete, force_delete | `before_query` / `after_query` | `ItemQuery` / `FoundItem` | `query` / `query`, `item` |
-| insert | `before_insert` / `after_insert` | `BeforeInsert` / `AfterInsert` | `form` / `form`, `item` |
+| insert | `before_insert` / `after_insert` | `BeforeInsert` / `AfterInsert` | `form` / `form`, `item`, `nested(name)` |
 | upsert | `before_upsert` / `after_upsert` | `BeforeInsert` / `AfterInsert` | `form` / `form`, `item` |
 | update | `before_update` / `after_update` | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
 | patch | `before_patch` / `after_patch` | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |

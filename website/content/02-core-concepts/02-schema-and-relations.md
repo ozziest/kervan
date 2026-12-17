@@ -89,11 +89,13 @@ links, publish a resource with `.through(..)` and attach, detach and sync endpoi
 `kervan relations suggest` prints relation drafts from the database's foreign keys. It writes
 nothing: copy what you need and fix the names.
 
-Endpoints use relations in three places:
+Endpoints use relations in four places:
 
 - `.include(..)` brings related rows: [includes](05-includes.md).
 - `.filter_related(..)` filters on a related column: [querying](03-querying.md).
 - `.must_exist(..)` checks a foreign key on writes, below.
+- `.nested(Nested::..)` on an insert writes related rows in the same request: a new author
+  (has_one), comments (has_many), tag links (through). See [nested writes](12-nested-writes.md).
 
 ## A foreign key that must point somewhere
 

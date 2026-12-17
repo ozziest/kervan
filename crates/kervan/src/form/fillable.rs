@@ -14,6 +14,12 @@ use crate::schema::{Column, ColumnType};
 /// converted to its column type (`"36"` → `36`, `"true"` → `true`). A string that does not fit
 /// stays a string and the type check of `form.validate` reports it.
 pub fn pick(req: &Request, form: &Form) -> Result<Record, Halt> {
+    pick_with(req, form, &[])
+}
+
+/// `pick`, with body keys that are not columns but are read elsewhere (`insert().nested(..)`
+/// relation names): they are not refused by `reject_unknown`.
+pub(crate) fn pick_with(req: &Request, form: &Form, other_keys: &[&str]) -> Result<Record, Halt> {
     let object = match req.body() {
         Value::Null => return Ok(Record::new()),
         Value::Object(map) => map,
@@ -21,8 +27,9 @@ pub fn pick(req: &Request, form: &Form) -> Result<Record, Halt> {
     };
     let fillable = form.fillable_columns();
     if form.rejects_unknown() {
-        let confirmations: Vec<String> = confirmation_keys(form);
-        reject_unknown(object, fillable, &confirmations)?;
+        let mut allowed: Vec<String> = confirmation_keys(form);
+        allowed.extend(other_keys.iter().map(|k| k.to_string()));
+        reject_unknown(object, fillable, &allowed)?;
     }
     let mut picked = Record::new();
     for column in fillable {

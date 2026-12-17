@@ -70,7 +70,7 @@ impl<S> EndpointDef<S> {
 
     pub fn transaction(&self) -> bool {
         match self {
-            EndpointDef::Insert(e) => e.common.transaction,
+            EndpointDef::Insert(e) => e.common.transaction || !e.nested.is_empty(),
             EndpointDef::Upsert(e) => e.common.transaction,
             EndpointDef::BulkInsert(e) => e.common.transaction,
             EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => e.common.transaction,

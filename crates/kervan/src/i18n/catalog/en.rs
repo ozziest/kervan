@@ -1,5 +1,5 @@
 #[cfg(test)]
-pub(super) const KEYS: [&str; 87] = [
+pub(super) const KEYS: [&str; 88] = [
     "required",
     "string",
     "integer",
@@ -62,6 +62,7 @@ pub(super) const KEYS: [&str; 87] = [
     "decimal",
     "multiple_of",
     "array",
+    "object",
     "distinct",
     "hex",
     "ascii",
@@ -153,6 +154,7 @@ pub(super) fn template(key: &str) -> Option<&'static str> {
         "decimal" => "The {field} must have between {low} and {high} decimal places.",
         "multiple_of" => "The {field} must be a multiple of {n}.",
         "array" => "The {field} must be an array.",
+        "object" => "The {field} must be an object.",
         "distinct" => "The {field} field has a duplicate value.",
         "hex" => "The {field} must be hexadecimal.",
         "ascii" => "The {field} must only contain ASCII characters.",

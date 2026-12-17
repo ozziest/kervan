@@ -9,7 +9,7 @@ pub use crate::cache::{Cache, CacheScope, MemoryStore};
 pub use crate::db::{Database, Db};
 pub use crate::documentation::{DocumentedMiddleware, RouteDocument, SecurityScheme, Shape};
 pub use crate::endpoints::{
-    BulkEndpoint, ChangingEndpoint, Endpoint, FilteredEndpoint, ReadEndpoint, ScopedEndpoint, WriteEndpoint,
+    BulkEndpoint, ChangingEndpoint, Endpoint, FilteredEndpoint, Nested, ReadEndpoint, ScopedEndpoint, WriteEndpoint,
 };
 pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;

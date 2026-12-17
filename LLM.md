@@ -742,6 +742,7 @@ table with a row scope, section 6.14), and its hooks are `.before_upsert(f)` / `
 | `.reject_unknown()` (trait `WriteEndpoint`; unknown body keys → 400) | ✔ | | | | ✔ | ✔ | | |
 | `.form(Form)` (trait `WriteEndpoint`, replaces fillable + rules; for presets) | ✔ | | | | ✔ | ✔ | | |
 | `.timestamps(created, updated)` | ✔ | | | | | | | |
+| `.nested(Nested::..)` (appends; related rows in the same request, section 6.21) | ✔ | | | | | | | |
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
 | `.view(View)` (replaces) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | |
 | `.per_page(n)` / `.max_per_page(n)` (replace one value of the `PerPage`) | | ✔ | | | | | | |
@@ -849,7 +850,8 @@ hook when only one endpoint needs it.
 ### 6.2 Handler flows (`kervan::handlers::*`; the steps `--explain` prints and `x-kervan-steps` records)
 
 ```
-insert:   [parents.check] → form.fillable → form.validate → [form.bind_parent] → [form.references] → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
+insert:   [parents.check] → form.fillable → [▸authorize] → form.validate → [nested.check] → [form.bind_parent] → [form.references] → [form.timestamps] → ▸before_insert
+          → [nested.<has_one>] → action.insert → [nested.<has_many / through>] → ▸after_insert → 201   (nested.*: section 6.21)
 paginate: query.parse → query.base → ▸before_query → [▸scope] → query.paginate (q, sort, pk; COUNT + LIMIT, or LIMIT + 1 with without_total) → [include.load] → ▸after_query → [view] → 200
 cursor_paginate: query.parse → query.base → ▸before_query → [▸scope] → query.cursor (q, order, pk; cursor checked → WHERE beyond it; LIMIT + 1) → [include.load] → ▸after_query → [view] → 200
 list_all: query.parse → query.base → ▸before_query → [▸scope] → query.all (q, sort, pk) → [include.load] → ▸after_query → [view] → 200
@@ -1582,6 +1584,14 @@ await api.request("GET", "health"); // a custom route
 - `insert` → the row (201), `update` / `patch(id, body)` → the row, `upsert` →
   `{ data, created }`, `delete` / `forceDelete(id)` → nothing (204). A body is the endpoint's
   fillable columns, or `FormData` for multipart.
+- An insert with `.nested(..)` (6.21) takes the relation keys in the same body, and its result
+  has them, typed (optional: present only when the body sent them):
+
+```ts golden=client/example.ts#client_nested
+// POST /api/posts with `tags`: the post and its tag links in one request, one transaction.
+const tagged = await api.resource("posts").insert({ title: "Tagged", body: "..", user_id: 7, tags: [1, 2] });
+tagged.tags?.map((t) => t.name); // the linked tags, typed; absent when the body did not send `tags`
+```
 
 ```ts golden=client/example.ts#client_bulk
 // One request, one transaction, all or none (the routes are admin-only in the golden app).
@@ -2371,6 +2381,7 @@ endpoint line names it:
 | nested routes: `Parent::from_relation(relation, segment).param(..)` | yes | yes | yes (the `.through(..)` resource) | 6.4, 6.15 |
 | link writes: `.through(relation)` with `attach` / `detach` / `sync` | no | no | yes | 6.15 |
 | `.must_exist(relation)` on insert, update, patch | yes | no (`KERVAN-E023`) | no (`KERVAN-E023`) | 8.1 |
+| nested writes: `insert().nested(Nested::..)` | create and/or link | create | link | 6.21 |
 
 A `has_many` include, from `golden/src/tables/users.rs` (`GET /users/{id}?with=posts` → the user
 with `"posts": [..]`, newest 10):
@@ -2393,7 +2404,8 @@ users
 - A `has_many` include brings at most `n` rows per parent and does not mark a cut list. For all
   of a user's posts, publish a nested resource (6.4): `GET /users/{user_id}/posts`, paginated.
 - Writing child rows goes through the child table's own resource (top-level, or nested with
-  `.under(..)` so the URL sets the foreign key). A parent's insert or patch does not write its
+  `.under(..)` so the URL sets the foreign key), or, on the parent's **insert** only, through
+  `.nested(Nested::has_many(..))` (6.21). A parent's update or patch does not write its
   `has_many` rows.
 - An include or `must_exist` names a relation that starts at the resource's table; another
   table's relation is `KERVAN-E020` (include) or `KERVAN-E010` (`must_exist`).
@@ -2582,6 +2594,102 @@ another table), `KERVAN-E111` (`write_column` on a column no endpoint has in its
 endpoint that writes nothing, on a table without a policy, or with an empty reason),
 `KERVAN-E114` (`.can(..)`).
 
+### 6.21 Nested writes: `insert().nested(Nested::..)`
+
+One `POST` can write the row **and** its related rows: a new author, the comments, the tag links.
+Everything runs in one transaction (`.nested(..)` turns `.transaction()` on): any error leaves
+nothing written. Nothing is guessed: only the relations named with `.nested(..)` are written,
+only in the modes named, and a created row takes only the columns listed in `.create([..])`.
+
+From `golden/src/tables/posts.rs` (`POST /posts` with `"tags": [1, 2]`):
+
+```rust golden=src/tables/posts.rs#posts_nested
+/// `POST /posts` with `"tags": [1, 2]`: one `post_tags` row per tag, written after the post, in
+/// the same transaction. Only keys of existing tags; a tag that does not exist is a 400 on `tags`
+/// and nothing is written. The response has the linked tags under `"tags"`.
+fn tags_on_create() -> Nested {
+    Nested::through(POST_TAGS, View::raw(&tags::TABLE))
+        .link()
+        .pivot_timestamps([post_tags::CREATED_AT]) // NOT NULL in post_tags
+        .max_items(5) // the same limit as the link routes (`at_most_five`)
+}
+```
+
+It is used as `posts.insert()...nested(tags_on_create())` in the same file. The three kinds
+(the same setup runs in `crates/kervan/tests/integration/nested_writes.rs`):
+
+```rust
+posts.insert()
+    .fillable([posts::TITLE])
+    .nested(
+        Nested::has_one(POST_AUTHOR, views::public_user())  // posts.user_id → users.id
+            .create([users::NAME, users::EMAIL])             // {"author": {"name": .., "email": ..}}
+            .or_link()                                       // or {"author": {"id": 5}}
+            .validation(Rules::new().field(users::EMAIL, [required(), email()])),
+    )
+    .nested(
+        Nested::has_many(POST_COMMENTS, View::raw(&comments::TABLE))  // posts.id ← comments.post_id
+            .create([comments::BODY])                                 // {"comments": [{"body": ..}, ..]}
+            .max_items(20),
+    )
+    .nested(Nested::through(POST_TAGS, View::raw(&tags::TABLE)).link().max_items(5)); // {"tags": [1, 2]}
+```
+
+| Constructor | Modes | Body key (the relation's name) | Written |
+|---|---|---|---|
+| `Nested::has_one(rel, view)` | `.create([..])`, `.link()`, or both (`.create([..]).or_link()`) | an object; with link, `{"<key>": 5}` (exactly the related key) names an existing row | **before** the row; its key goes into the row's foreign key |
+| `Nested::has_many(rel, view)` | `.create([..])` + `.max_items(n)` | a list of objects, at most `n` | **after** the row; Kervan sets their foreign key |
+| `Nested::through(rel, view)` | `.link()` + `.max_items(n)`, `.pivot_timestamps([..])` | a list of keys, at most `n`; duplicates count once | **after** the row: one pivot row per key |
+
+Other methods on `Nested`: `.validation(Rules)` (replaces; every rule column must be in
+`.create([..])`), `.timestamps(created, updated)` (a created row), `.pivot_timestamps([..])`
+(through: pivot columns set to now on each link row, for a `NOT NULL created_at`).
+
+**Rules (each enforced):**
+- A created row takes only its `.create([..])` columns. Any other key is a field error
+  `not_allowed` (`author.role`, `comments.1.post_id`), even without `.reject_unknown()`.
+- The client never sets the parent link: a `has_many` foreign key in `.create([..])` is
+  `KERVAN-E124`. Sending both `author` and `user_id` is a field error `prohibited` on `user_id`.
+- Validation of every row (the parent's and each related row's: rules + column types) runs first
+  and the errors come back **together** in one `400 validation`, under the full path:
+  `author.email`, `comments.3.body`. Shape errors: `object` (has_one item not an object),
+  `array` (not a list), `max.items` (more than `n`).
+- A key to link must be a row the client may see: the related table's row scope (6.14) and soft
+  delete. Otherwise `reference` on `author.id` / `tags`. Linking never creates a row.
+- Each created row runs **its own table's** `create` policy (6.20), on its own form. That holds
+  even when the endpoint has `.skip_policy(..)` for its own table. A related table whose policy
+  has no `create` rule is `KERVAN-E109`, and so is a through relation whose pivot table has a
+  policy (nested links do not run policies yet).
+- Hooks: only the endpoint's own hooks run (there are no table hooks). `before_insert` sees the
+  parent form (a has_one foreign key is not set yet). `after_insert` runs after every related
+  row is written: `ctx.nested("author")` → `&[Record]` (the created or linked row),
+  `ctx.nested("comments")`, `ctx.nested("tags")` (the linked rows). An `Err` there rolls back
+  everything.
+- `reject_unknown()` does not refuse the relation names.
+- Body is JSON only (a form or multipart body cannot nest).
+
+**Response:** the row (201) plus each relation the body sent, under its name, shaped by the
+`Nested` view (the view is required, like `Include::new`, so hidden columns stay visible in
+review): has_one → an object, has_many / through → a list. A relation the body did not send has
+no key. OpenAPI documents both the body keys and the response keys (`posts.nested_tags`), so
+generated client types have them (6.12).
+
+**`--explain`:** the created rows' policy steps, `form.validate`, `nested.check` (when a relation
+links), `nested.<name>` for each has_one before `action.insert` and for each has_many / through after it.
+
+**Build checks:** `KERVAN-E121` (relation not starting at the endpoint's table, a constructor
+that does not match the relation's kind, a view of another table, a name that is also a fillable
+column, a relation written twice, or a mode the kind does not have: has_many only creates, through
+only links), `KERVAN-E122` (has_many / through without `.max_items(n)`, `n` outside 1 to 1000, or
+`.max_items` on has_one), `KERVAN-E124` (the has_many foreign key in `.create([..])`;
+`.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table, or on a relation
+without one). `.create([..])` and `.validation(..)` get the usual form checks against the related
+table (`KERVAN-E010`, `E004`, `E011`).
+
+**Not yet:** nested writes on `update` / `patch` (modes `replace`, `upsert`, `sync`), more than one
+level (`post → comments → attachments`), and typed non-column inputs (`.input::<T>()`). Write
+those with a link endpoint (6.15), the related table's own resource, or hooks.
+
 ## 7. Hooks and events
 
 ### 7.1 Signatures
@@ -2641,7 +2749,7 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | Endpoint | Slot | Context | Fields besides `req`, `db`, `state`, `endpoint` |
 |---|---|---|---|
 | insert | before_insert | `BeforeInsert` | `form: Record` |
-| insert | after_insert | `AfterInsert` | `form`, `item: Record` |
+| insert | after_insert | `AfterInsert` | `form`, `item: Record`; `ctx.nested("name")` → `&[Record]`, the rows a `.nested(..)` relation wrote (6.21) |
 | upsert | before_upsert / after_upsert | `BeforeInsert` / `AfterInsert` | as insert |
 | bulk_insert | before_insert / after_insert, once per item | `BeforeInsert` / `AfterInsert` | as insert; `req.body()` is the item |
 | bulk_patch | before_patch / after_patch, once per row | `BeforeUpdate` / `AfterUpdate` | as patch; `req.body()` is `set` |
@@ -3651,7 +3759,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 
 | Situation | Status and code |
 |---|---|
-| validation, type or reference error | `400 validation` (field codes: the rule, `type.*`, `not_allowed`, `reference`) |
+| validation, type or reference error | `400 validation` (field codes: the rule, `type.*`, `not_allowed`, `reference`; nested writes add `object`, `array`, `max.items`, `prohibited` under paths like `author.email`, `comments.3.body`, 6.21) |
 | bad id (item or parent) | `400 param.unacceptable` (`param`) |
 | query parameter not opened | `400 query.not_enabled` (`param`) |
 | bad `per_page` / page | `400 page.per_page` (`min`, `max`) / `400 page.too_far` |
@@ -3747,7 +3855,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E106 | `.version(..)` without `api.etag_secret(..)`, or a secret under 32 bytes |
 | KERVAN-E107 | a bulk endpoint without `.max_items(n)` or `.unlimited("why")`, with both, with `n` outside 1 to 10 000, or an empty reason |
 | KERVAN-E108 | `bulk_patch`, `bulk_delete` or `bulk_force_delete` on a resource with `.require_if_match()` |
-| KERVAN-E109 | a write endpoint on a table whose policy has no rule for its action, or an `upsert`/link endpoint on a table with a policy, without `.skip_policy("why")` (6.20) |
+| KERVAN-E109 | a write endpoint on a table whose policy has no rule for its action, or an `upsert`/link endpoint on a table with a policy, without `.skip_policy("why")` (6.20); a `.nested(..)` that creates rows of a table whose policy has no `create` rule, or links over a pivot table that has a policy (6.21) |
 | KERVAN-E110 | `Policy::write_column` with a column of another table |
 | KERVAN-E111 | `Policy::write_column` on a column no endpoint of the table has in its `fillable` |
 | KERVAN-E112 | actor: two `api.actor(..)` calls, a policy whose actor type has no `api.actor(..)`, or a type different from the loader's (6.19) |
@@ -3755,6 +3863,9 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E114 | `.can(..)` on a table without a policy, or with an action the policy has no rule for |
 | KERVAN-E115 | `.filter(..)` / `.require_filter()` on `bulk_patch` or `bulk_delete` (they take ids) |
 | KERVAN-E116 | `patch_where` / `delete_where` without `.require_filter()` + `.filter(..)` and without `.where_eq(..)`: a request without `q` would reach every row |
+| KERVAN-E121 | `.nested(..)`: a relation that does not start at the endpoint's table, a constructor of another kind, a view of another table, a name that is also a fillable column, a relation twice, or a mode the kind lacks (has_many only `.create`, through only `.link`, has_one needs one) |
+| KERVAN-E122 | `.nested(..)` has_many / through without `.max_items(n)` or with `n` outside 1 to 1000; `.max_items` on has_one |
+| KERVAN-E124 | `.nested(..)`: the has_many foreign key in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or a link column), or on a relation without a pivot |
 | KERVAN-E065 | MCP tokens: a scope without `mcp_auth`, `mcp_auth` without profiles, a `public_url` or authorization server that is not https (or has a path), no authorization server |
 
 ## 10.1 Database URLs and TLS
@@ -3800,7 +3911,7 @@ kervan = { version = "..", features = ["mysql"] }       # kervan-cli: `cargo ins
 rolls back, including `ApiError`, `Halt::internal`, DB errors and panics. Without a transaction,
 each statement is final on its own: a hook that fails after the INSERT does **not** undo it. When
 a hook must be able to undo a write, use `.transaction()`. The bulk endpoints (6.17), `attach`
-and `sync` are always one transaction.
+and `sync`, and an insert with `.nested(..)` (6.21) are always one transaction.
 
 ## 12. Testing
 
@@ -3840,6 +3951,10 @@ client.mcp_request("/api/mcp/reader", "tools/list", json!({})).await;           
 These are planned but not built:
 
 - **Search:** a durable sync queue (an outbox), and engines other than OpenSearch built in (implement `SearchEngine` yourself).
+
+- **Nested writes:** on `update` / `patch` (`replace`, `upsert`, `sync` modes), deeper than one
+  level, and `.input::<T>()` for typed body keys that are not columns. Only `insert().nested(..)`
+  exists (6.21).
 
 - **Auth:** OAuth / social sign-in (sign in with another provider), two-factor codes, passkeys.
   Sign-in with a password, sessions, tokens, JWT and API keys are built in (6.13).

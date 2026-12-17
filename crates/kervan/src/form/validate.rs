@@ -24,6 +24,19 @@ pub fn validate_on(
     form: &Record,
     req: &Request,
 ) -> Result<(), Halt> {
+    let errors = field_errors(table, rules, subject, form, req);
+    if errors.is_empty() { Ok(()) } else { Err(ApiError::validation(errors).into()) }
+}
+
+/// The problems `validate_on` reports, as a list (empty when the form is valid), so a caller can
+/// report them together with others (nested writes).
+pub(crate) fn field_errors(
+    table: &Table,
+    rules: Option<&Rules>,
+    subject: &Record,
+    form: &Record,
+    req: &Request,
+) -> Vec<(String, Vec<Message>)> {
     let mut errors: Vec<(String, Vec<Message>)> = rules
         .map(|r| r.check(&with_confirmations(r, subject, req)))
         .unwrap_or_default();
@@ -43,7 +56,7 @@ pub fn validate_on(
             }
         }
     }
-    if errors.is_empty() { Ok(()) } else { Err(ApiError::validation(errors).into()) }
+    errors
 }
 
 /// `subject` plus the `<column>_confirmation` keys `confirmed()` rules compare with. They come

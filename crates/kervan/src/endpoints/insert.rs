@@ -1,4 +1,4 @@
-use super::{Endpoint, EndpointCommon, WriteEndpoint, WriteParts};
+use super::{Endpoint, EndpointCommon, Nested, WriteEndpoint, WriteParts};
 use crate::context::{AfterInsert, BeforeInsert};
 use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
@@ -13,6 +13,11 @@ pub struct Insert<S> {
     pub(crate) timestamps: Option<(Column, Column)>,
     pub(crate) before_insert: Slot<BeforeInsert<S>>,
     pub(crate) after_insert: Slot<AfterInsert<S>>,
+    /// `.nested(..)`, in order.
+    pub(crate) nested: Vec<Nested>,
+    /// Every table's policy, set by `Api::build()`: nested rows run their own table's policy
+    /// even when this endpoint has `.skip_policy(..)` for its own table.
+    pub(crate) nested_policies: crate::policy::Policies,
 }
 
 /// Starts an insert endpoint.
@@ -24,6 +29,8 @@ pub(crate) fn insert<S: Send + Sync + 'static>() -> Insert<S> {
         timestamps: None,
         before_insert: Slot::new("before_insert"),
         after_insert: Slot::new("after_insert"),
+        nested: Vec::new(),
+        nested_policies: crate::policy::Policies::default(),
     }
 }
 
@@ -38,6 +45,13 @@ impl<S: Send + Sync + 'static> Insert<S> {
     /// Sets both columns to the current time before `before_insert`.
     pub fn timestamps(&mut self, created: Column, updated: Column) -> &mut Self {
         self.timestamps = Some((created, updated));
+        self
+    }
+
+    /// Writes a relation in the same request (appends): see `Nested`. The endpoint then always
+    /// runs in one transaction, so a failed related row leaves nothing written.
+    pub fn nested(&mut self, nested: Nested) -> &mut Self {
+        self.nested.push(nested);
         self
     }
 

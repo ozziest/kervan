@@ -9,7 +9,7 @@ use kervan::schema::Relation;
 use crate::app::{Api, Policy, PolicyCtx, ScopeCtx};
 use crate::middlewares::{self, Admin};
 use crate::schema::posts::{BODY, CREATED_AT, DELETED_AT, ID, PUBLISHED, TABLE, TITLE, UPDATED_AT, USER_ID};
-use crate::schema::{tags, users};
+use crate::schema::{post_tags, tags, users};
 use crate::search::POSTS_INDEX;
 use crate::shared::{PAGINATE_DEFAULTS, admin_only, public_user, write};
 use crate::tables::{POST_TAGS, tags_of_post};
@@ -71,6 +71,18 @@ pub async fn admins_only(ctx: PolicyCtx) -> PolicyResult {
 }
 // docs:end posts_policy
 
+// docs:start posts_nested
+/// `POST /posts` with `"tags": [1, 2]`: one `post_tags` row per tag, written after the post, in
+/// the same transaction. Only keys of existing tags; a tag that does not exist is a 400 on `tags`
+/// and nothing is written. The response has the linked tags under `"tags"`.
+fn tags_on_create() -> Nested {
+    Nested::through(POST_TAGS, View::raw(&tags::TABLE))
+        .link()
+        .pivot_timestamps([post_tags::CREATED_AT]) // NOT NULL in post_tags
+        .max_items(5) // the same limit as the link routes (`at_most_five`)
+}
+// docs:end posts_nested
+
 pub fn posts(api: &mut Api) {
     // docs:start posts_scope
     api.scope(&TABLE, visible_posts); // every query on `posts` below, and in other files, gets it
@@ -94,6 +106,7 @@ pub fn posts(api: &mut Api) {
         .validation(validation().field(USER_ID, [required(), integer()]))
         .must_exist(AUTHOR)
         .timestamps(CREATED_AT, UPDATED_AT)
+        .nested(tags_on_create()) // {"tags": [1, 2]}: links existing tags in the same transaction
         .sync_search(&POSTS_INDEX); // after the commit, the new post is sent to the index
     // docs:end posts_insert
 

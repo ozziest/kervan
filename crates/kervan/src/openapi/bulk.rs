@@ -115,7 +115,8 @@ fn item_schema(
     list_required: bool,
     notes: Vec<(Column, String)>,
 ) -> Value {
-    let body = body::request_body(components, name, &Body { form, list_required, notes });
+    let body =
+        body::request_body(components, name, &Body { form, list_required, notes, extra: serde_json::Map::new() });
     body["content"]["application/json"]["schema"].clone()
 }
 

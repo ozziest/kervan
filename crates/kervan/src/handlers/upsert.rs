@@ -75,7 +75,10 @@ pub async fn upsert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Upsert<
         .upsert_row(table, &ctx.form, &cfg.conflict, &keep)
         .await?;
 
-    let ctx = cfg.after_upsert.run(ctx.into_after(item)).await?;
+    let ctx = cfg
+        .after_upsert
+        .run(ctx.into_after(item, Vec::new()))
+        .await?;
 
     let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
     let status = if existed { StatusCode::OK } else { StatusCode::CREATED };

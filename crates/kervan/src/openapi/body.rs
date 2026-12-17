@@ -15,6 +15,8 @@ pub(crate) struct Body<'a> {
     pub list_required: bool,
     /// Sentences added to a field's description (`Set by the server ...`).
     pub notes: Vec<(Column, String)>,
+    /// Keys that are not columns (`insert().nested(..)` relations), already as schemas.
+    pub extra: Map<String, Value>,
 }
 
 /// Registers the body schema under `name` and returns the `requestBody` object.
@@ -28,6 +30,9 @@ pub(crate) fn request_body(components: &mut Components, name: &str, body: &Body<
         }
         properties.insert(column.name.to_string(), schema);
     }
+    for (key, schema) in &body.extra {
+        properties.insert(key.clone(), schema.clone());
+    }
     let required: Vec<&str> = match (body.list_required, rules) {
         (true, Some(rules)) => rules.required_columns().iter().map(|c| c.name).collect(),
         _ => Vec::new(),
@@ -38,7 +43,7 @@ pub(crate) fn request_body(components: &mut Components, name: &str, body: &Body<
     }
     if body.form.rejects_unknown() {
         schema["additionalProperties"] = json!(false);
-        schema["description"] = json!("Keys that are not fillable are refused (400).");
+        schema["description"] = json!("Keys that are not listed are refused (400).");
     } else {
         schema["description"] = json!("Keys that are not fillable are dropped.");
     }

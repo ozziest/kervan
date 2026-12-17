@@ -151,3 +151,30 @@ fn urlencode(raw: &str) -> String {
         })
         .collect()
 }
+
+#[tokio::test]
+async fn a_new_post_links_its_tags_in_the_same_request() {
+    each_backend(|env| async move {
+        let (live, _, tags) = seed(&env).await;
+        let user = env.client.get(&format!("/api/posts/{live}")).await.body["user_id"].clone();
+        let body = |tags: Value| json!({ "user_id": user, "title": "With tags", "body": "...", "tags": tags });
+
+        let r = env
+            .client
+            .post("/api/posts", body(json!([tags[2], tags[0]])))
+            .await;
+        assert_eq!(r.status, 201, "[{}] {}", env.backend, r.text);
+        assert_eq!(names(&r.body["tags"]), ["web", "rust"], "[{}] in the order sent", env.backend);
+
+        // A tag that does not exist: 400 on `tags`, and no post is written.
+        let r = env
+            .client
+            .post("/api/posts", body(json!([tags[0], 999_999])))
+            .await;
+        assert_eq!(r.status, 400, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["errors"]["tags"][0]["code"], "reference", "[{}] {}", env.backend, r.text);
+        let all = env.admin.get("/api/posts?per_page=50").await;
+        assert_eq!(all.body["data"].as_array().map(Vec::len), Some(3), "[{}] {}", env.backend, all.text);
+    })
+    .await;
+}

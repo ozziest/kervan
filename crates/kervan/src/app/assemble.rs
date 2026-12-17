@@ -173,6 +173,29 @@ impl<S: Send + Sync + 'static> Assembly<S> {
                 filters.soft_deletes = self.soft_deletes.clone();
             }
         }
+        if let EndpointDef::Insert(insert) = endpoint {
+            for nested in &mut insert.nested {
+                let table = nested.view.table;
+                self.errors.extend(checks::view(
+                    &format!("{at} · nested {}", nested.name()),
+                    table,
+                    Some(&nested.view),
+                ));
+                if let Some(view) = without_secrets(Some(nested.view.clone()), table, &self.secrets) {
+                    nested.view = view;
+                }
+                nested.soft_delete = self
+                    .soft_deletes
+                    .iter()
+                    .find(|(name, _)| *name == table.name)
+                    .map(|(_, column)| *column);
+                nested.presenter = Presenter {
+                    view: Some(nested.view.clone()),
+                    app_maps: presenter.app_maps.clone(),
+                    fields_of: None,
+                };
+            }
+        }
         endpoint.set_presenter(presenter);
     }
 }

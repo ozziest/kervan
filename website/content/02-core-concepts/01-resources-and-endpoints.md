@@ -84,6 +84,7 @@ A setting that does not exist on an endpoint type does not compile: there is no
 | `.reject_unknown()` | A body key that is not fillable is a `400` instead of being dropped | insert, update, patch |
 | `.must_exist(relation)` | A foreign key the client sends must point at an existing row | insert, update, patch |
 | `.timestamps(created, updated)` | Fills both columns on insert | insert |
+| `.nested(Nested::..)` | Writes related rows in the same request and transaction: [nested writes](12-nested-writes.md) | insert |
 | `.touch(updated)` | Sets the column on every write | update, patch |
 | `.per_page(n)`, `.max_per_page(n)` | Changes the page size rules given to `paginate(..)` | paginate, cursor_paginate |
 | `.without_total()` | No `COUNT(*)`: no `total` and no `lastPage` in the answer | paginate |

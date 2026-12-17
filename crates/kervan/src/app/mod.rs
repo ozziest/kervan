@@ -12,6 +12,7 @@ mod conflicts;
 mod doc_checks;
 mod explain;
 mod layers;
+mod nested_checks;
 mod policy_checks;
 mod resource;
 mod route;
