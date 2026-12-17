@@ -155,11 +155,6 @@ policy()
 The same call works outside a request, in a job or a test, with
 `Request::test().with_actor(caller)`.
 
-## Testing
-
-```rust golden=tests/integration/users.rs#test_policy
-```
-
 ## What a policy is not
 
 - **Not a visibility rule.** A row the client may not see belongs in the scope, which also hides
