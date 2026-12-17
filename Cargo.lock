@@ -1202,7 +1202,7 @@ dependencies = [
 
 [[package]]
 name = "golden"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "dotenvy",
  "http",
@@ -1752,7 +1752,7 @@ dependencies = [
 
 [[package]]
 name = "kervan"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "argon2",
  "axum",
@@ -1790,7 +1790,7 @@ dependencies = [
 
 [[package]]
 name = "kervan-cli"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "dotenvy",
  "kervan",
@@ -1803,7 +1803,7 @@ dependencies = [
 
 [[package]]
 name = "kervan-docs"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "axum",
  "comrak",
