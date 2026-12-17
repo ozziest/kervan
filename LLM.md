@@ -1,6 +1,6 @@
 # Kervan: Guide for LLM Agents
 
-Kervan version: 0.0.4
+Kervan version: 0.0.5
 
 This guide belongs to that version of the `kervan` crate. If the project's `Cargo.lock` has
 another `kervan` version, this copy is out of date: run `kervan llm` and read it again.

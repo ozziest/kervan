@@ -34,7 +34,7 @@ kervan new my-api
 
 `kervan new` writes a project skeleton that compiles, and refuses to write into a folder that is
 not empty. The project depends on `kervan` from crates.io, at the same version as the command
-(`kervan = "0.0.4"` in its `Cargo.toml`). Keep the two versions equal: after `cargo install
+(`kervan = "0.0.5"` in its `Cargo.toml`). Keep the two versions equal: after `cargo install
 kervan-cli` installs a newer command, raise the version in `Cargo.toml` too. The command prints
 the next steps:
 
@@ -54,7 +54,7 @@ Every new project also gets a copy of `LLM.md`, the guide that coding agents rea
 
 ## Keep LLM.md up to date
 
-`LLM.md` describes one version of Kervan; its third line names it (`Kervan version: 0.0.4`). The
+`LLM.md` describes one version of Kervan; its third line names it (`Kervan version: 0.0.5`). The
 copy in your project does not change when you upgrade, and an agent that reads an old copy
 writes code for the old API, or says a feature does not exist. After you raise `kervan` in
 `Cargo.toml`, write the matching guide:
@@ -64,20 +64,20 @@ kervan llm
 ```
 
 ```text title=terminal
-LLM.md updated: Kervan 0.0.3 → 0.0.4
+LLM.md updated: Kervan 0.0.4 → 0.0.5
 ```
 
 - The guide ships inside the `kervan` crate. `kervan llm` copies the one of the version in
   `Cargo.lock` (found with `cargo metadata`), whatever the version of the command itself. It
   works offline once the crate is downloaded, and with a git or path dependency too.
-- When the copy is already right it says `LLM.md is already the guide of Kervan 0.0.4` and writes
+- When the copy is already right it says `LLM.md is already the guide of Kervan 0.0.5` and writes
   nothing. Edits you made to `LLM.md` are overwritten: keep your own notes for agents in another
   file.
 - Two places warn about an old copy, without failing: `kervan schema check` (so CI shows it), and
   `cargo run` when the server starts in a debug build:
 
   ```text title=terminal
-  warning: LLM.md is the guide of Kervan 0.0.3, but this project uses Kervan 0.0.4. Run `kervan llm` to update it.
+  warning: LLM.md is the guide of Kervan 0.0.4, but this project uses Kervan 0.0.5. Run `kervan llm` to update it.
   ```
 
   A project without `LLM.md` gets no warning.
@@ -91,7 +91,7 @@ SQLite and PostgreSQL work out of the box. MySQL 8.0+ and MariaDB 10.6+ need the
 feature, in your project's `Cargo.toml` and in the command (`--features mysql` above):
 
 ```toml title=Cargo.toml
-kervan = { version = "0.0.4", features = ["mysql"] }
+kervan = { version = "0.0.5", features = ["mysql"] }
 ```
 
 Ask for TLS in the URL of a database on another machine:

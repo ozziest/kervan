@@ -8,7 +8,7 @@ Kervan is an early MVP. Read this page before you build anything real on it.
 | | |
 |---|---|
 | Production-ready | Not yet |
-| Version | 0.0.4 |
+| Version | 0.0.5 |
 | API stability | Changes until 0.1, without deprecation periods |
 | crates.io | [`kervan`](https://crates.io/crates/kervan), [`kervan-cli`](https://crates.io/crates/kervan-cli) |
 | npm | `kervan-client` not published |
