@@ -3,6 +3,8 @@
 #[rustfmt::skip]
 pub mod auth_sessions;
 #[rustfmt::skip]
+pub mod notes;
+#[rustfmt::skip]
 pub mod post_tags;
 #[rustfmt::skip]
 pub mod posts;

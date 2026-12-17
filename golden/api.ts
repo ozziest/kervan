@@ -322,6 +322,17 @@ export interface Schemas {
     attached: number[];
     detached: number[];
   };
+  "notes": {
+    id: number;
+    target_type: string;
+    target_id: number;
+    body: string;
+  };
+  /** Keys that are not fillable are dropped. */
+  "posts.notes.insert.body": {
+    /** Rules: required, max(500). */
+    body: string;
+  };
 }
 
 /** Per resource, its built-in endpoints. */
@@ -499,6 +510,20 @@ export type Api = {
       with: never;
       filter: {};
       trashed: false;
+    };
+  };
+  "posts.notes": {
+    paginate: {
+      row: Schemas["notes"];
+      fields: never;
+      sort: never;
+      with: never;
+      filter: {};
+      trashed: false;
+    };
+    insert: {
+      body: Schemas["posts.notes.insert.body"];
+      row: Schemas["notes"];
     };
   };
 };

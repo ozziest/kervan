@@ -495,7 +495,8 @@ pub(crate) fn parents(
 /// accept it from the body (it would be overwritten on insert and could move a row to another
 /// parent on update).
 pub(crate) fn link_not_writable<S>(at: &str, endpoint: &EndpointDef<S>, parents: &[Parent]) -> Option<BuildError> {
-    let link = parents.last()?.link?;
+    let parent = parents.last()?;
+    let link = parent.link?;
     let form = match endpoint {
         EndpointDef::Insert(e) => &e.form,
         EndpointDef::Upsert(e) => &e.form,
@@ -505,22 +506,36 @@ pub(crate) fn link_not_writable<S>(at: &str, endpoint: &EndpointDef<S>, parents:
         EndpointDef::Patch(e) => &e.form,
         _ => return None,
     };
-    let fillable = form.fillable_columns().contains(&link);
-    let has_rules = form.rules().is_some_and(|r| r.columns().any(|c| c == link));
-    if !fillable && !has_rules {
-        return None;
+    let writable = |column: Column| {
+        form.fillable_columns().contains(&column)
+            || form
+                .rules()
+                .is_some_and(|r| r.columns().any(|c| c == column))
+    };
+    if writable(link) {
+        return Some(BuildError::new(
+            "KERVAN-E019",
+            at,
+            format!(
+                "{} is the parent link of this nested resource; the URL sets it, so it must not be fillable or validated.",
+                link.qualified()
+            ),
+            format!(
+                "remove {} from .fillable([..]) and its rules (the nested resource has its own endpoint lines).",
+                link.name
+            ),
+        ));
     }
+    let eq = parent.link_fixed().find(|eq| writable(eq.column))?;
     Some(BuildError::new(
         "KERVAN-E019",
         at,
         format!(
-            "{} is the parent link of this nested resource; the URL sets it, so it must not be fillable or validated.",
-            link.qualified()
+            "{} is a fixed condition of the parent relation ({}); Kervan sets it, so it must not be fillable or validated.",
+            eq.column.qualified(),
+            eq.describe()
         ),
-        format!(
-            "remove {} from .fillable([..]) and its rules (the nested resource has its own endpoint lines).",
-            link.name
-        ),
+        format!("remove {} from .fillable([..]) and its rules.", eq.column.name),
     ))
 }
 

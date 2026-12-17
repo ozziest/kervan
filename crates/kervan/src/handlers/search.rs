@@ -77,7 +77,7 @@ pub async fn search<S: Send + Sync + 'static>(
     // The same equalities the database query has, so paging and `total` match it.
     let mut equals = cfg.common.scope.clone();
     if let Some(link) = &parent {
-        equals.push((link.column, link.value.clone()));
+        equals.extend(link.equalities());
     }
     let engine = engine.ok_or_else(|| Halt::internal("a search endpoint runs without a search engine"))?;
     // The client's `?q=` as the hooks left it; the database applies it again in `query.fetch`.

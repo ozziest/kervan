@@ -43,7 +43,8 @@ that it does not work instead of getting unfiltered rows.
   limit, or an `.unlimited("why")` that `--explain` shows. `list_all` has no limit by design;
   use it only for small tables.
 - **Mass assignment is closed.** Only fillable fields reach the row. A nested resource's parent
-  link cannot be fillable (`KERVAN-E019`); Kervan sets it from the URL.
+  link cannot be fillable (`KERVAN-E019`); Kervan sets it from the URL. So are a relation's fixed
+  columns on a shared table (`target_type`): the relation decides them, never the client.
 - **Row scopes are everywhere.** A table's [row scope](../03-business-logic/09-row-scopes.md) is
   written once and added to every query Kervan makes for a client on that table, after the hooks,
   so a forgotten endpoint, include or search cannot show rows outside it. It is a condition tree

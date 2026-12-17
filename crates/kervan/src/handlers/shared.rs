@@ -111,7 +111,9 @@ pub(crate) fn base_query(
         query.where_eq(*column, value.clone())?;
     }
     if let Some(link) = parent {
-        query.where_eq(link.column, link.value.clone())?;
+        for (column, value) in link.equalities() {
+            query.where_eq(column, value)?;
+        }
     }
     if let (Some(column), Deleted::Hidden) = (endpoint.soft_delete, deleted) {
         query.where_null(column)?;
@@ -153,6 +155,10 @@ pub(crate) fn base_detail(
             Some(_) => format!("{} = {{{param}}}", link.qualified()),
             None => format!("{} = {{{param}}}", link.name),
         });
+        parts.extend(parent.link_fixed().map(|eq| match endpoint.through {
+            Some(_) => eq.describe(),
+            None => eq.describe_name(),
+        }));
     }
     if let (Some(column), Deleted::Hidden) = (endpoint.soft_delete, deleted) {
         parts.push(format!("{} IS NULL", column.name));

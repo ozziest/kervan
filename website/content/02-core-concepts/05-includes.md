@@ -273,6 +273,11 @@ Several `.where_eq` calls all apply.
 Comment 2 ("spam") is not approved, so it never comes. For a has_one include, a related row
 that does not match comes as `null`.
 
+This narrows one include on one endpoint. A condition that decides which rows belong to the
+relation at all, such as `target_type = 'posts'` on a shared table, goes on the relation:
+`Relation::has_many(..).where_eq(..)`. Then every include of it (and every filter, nested route
+and write) holds it without a line here. See [shared tables](13-shared-tables.md).
+
 ## `.order_by([..])`
 
 ```rust

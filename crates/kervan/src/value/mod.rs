@@ -5,6 +5,7 @@
 mod convert;
 mod time;
 
+pub(crate) use convert::enum_value;
 pub use convert::{TypeError, to_typed};
 pub use time::{format_date, format_time, format_timestamp, now, parse_date, parse_time, parse_timestamp};
 

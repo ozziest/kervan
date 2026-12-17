@@ -186,6 +186,11 @@ impl SelectQuery {
             )));
         }
         self.pivot = Some(relation);
+        // The relation's fixed conditions on the other table (this one); the pivot's are in the
+        // JOIN (`add_joins`).
+        for eq in relation.remote_fixed() {
+            self.add(Expr::col((eq.column.table, eq.column.name)).eq(eq.sql()), eq.describe());
+        }
         Ok(self)
     }
 
@@ -275,19 +280,23 @@ impl SelectQuery {
         if let Some(relation) = self.pivot
             && let Some(pivot) = relation.pivot
         {
-            stmt.inner_join(
-                pivot.table(),
+            let mut on = Cond::all().add(
                 Expr::col((pivot.table(), pivot.remote.name)).equals((relation.remote.table, relation.remote.name)),
             );
+            for eq in relation.pivot_fixed() {
+                on = on.add(Expr::col((eq.column.table, eq.column.name)).eq(eq.sql()));
+            }
+            stmt.inner_join(pivot.table(), on);
         }
         for relation in &self.joins {
             let (local, remote) = (relation.local, relation.remote);
-            stmt.join_as(
-                JoinType::LeftJoin,
-                remote.table,
-                relation.name,
-                Expr::col((relation.name, remote.name)).equals((local.table, local.name)),
-            );
+            // A fixed condition belongs to the ON: a row whose related row is of another type
+            // has no related row (NULL), as with a missing one.
+            let mut on = Cond::all().add(Expr::col((relation.name, remote.name)).equals((local.table, local.name)));
+            for eq in relation.remote_fixed() {
+                on = on.add(Expr::col((relation.name, eq.column.name)).eq(eq.sql()));
+            }
+            stmt.join_as(JoinType::LeftJoin, remote.table, relation.name, on);
         }
     }
 

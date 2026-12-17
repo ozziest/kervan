@@ -6,14 +6,26 @@ use crate::db::Db;
 use crate::error::Halt;
 use crate::handlers::{parse_param, unacceptable_param};
 use crate::http::Request;
-use crate::schema::Column;
+use crate::schema::{Column, FixedEq};
 use crate::value::to_typed;
 
-/// The innermost parent's link: `posts.user_id = 7`. Reads filter on it, insert sets it.
+/// The innermost parent's link: `posts.user_id = 7`. Reads filter on it, insert sets it; the
+/// same for the fixed conditions of the relation the parent was made from
+/// (`audiences.target_type = 'activities'`).
 #[derive(Debug, Clone)]
 pub(crate) struct ParentLink {
     pub column: Column,
     pub value: Value,
+    pub fixed: Vec<FixedEq>,
+}
+
+impl ParentLink {
+    /// The link and the fixed conditions, as `(column, value)` pairs.
+    pub(crate) fn equalities(&self) -> Vec<(Column, Value)> {
+        let mut out = vec![(self.column, self.value.clone())];
+        out.extend(self.fixed.iter().map(|eq| (eq.column, eq.json())));
+        out
+    }
 }
 
 /// Checks every parent, outermost first:
@@ -49,6 +61,12 @@ pub(crate) async fn check(
                 Halt::internal(format!("parent value does not fit {}: {}", outer.column.qualified(), e.message()))
             })?;
             stmt.and_where(Expr::col((outer.column.table, outer.column.name)).eq(typed));
+            for eq in &outer.fixed {
+                stmt.and_where(Expr::col((eq.column.table, eq.column.name)).eq(eq.sql()));
+            }
+        }
+        for eq in parent.own_fixed() {
+            stmt.and_where(Expr::col((eq.column.table, eq.column.name)).eq(eq.sql()));
         }
         // The parent table's row scope: a parent the client may not see is a 404 too.
         if let Some(row_scope) = scopes.get(key.table)
@@ -62,7 +80,7 @@ pub(crate) async fn check(
         if db.fetch_count(&stmt).await? == 0 {
             return Err(crate::handlers::not_found_on(key.table).into());
         }
-        outer = Some(ParentLink { column: link, value });
+        outer = Some(ParentLink { column: link, value, fixed: parent.link_fixed().collect() });
     }
     Ok(outer)
 }
@@ -70,18 +88,26 @@ pub(crate) async fn check(
 /// `--explain` detail: `users.id = {user_id} · posts.id = {post_id} AND posts.user_id = {user_id}`.
 pub(crate) fn describe(parents: &[Parent]) -> String {
     let mut parts = Vec::new();
-    let mut outer: Option<(Column, &str)> = None;
+    let mut outer: Option<(Column, &str, Vec<FixedEq>)> = None;
     for parent in parents {
         let param = parent.param.unwrap_or("?");
         let mut part = format!("{} = {{{param}}}", parent.key.qualified());
         if let Some(column) = parent.soft_delete {
             part.push_str(&format!(" AND {} IS NULL", column.qualified()));
         }
-        if let Some((column, outer_param)) = outer {
+        if let Some((column, outer_param, fixed)) = outer {
             part.push_str(&format!(" AND {} = {{{outer_param}}}", column.qualified()));
+            for eq in fixed {
+                part.push_str(&format!(" AND {}", eq.describe()));
+            }
+        }
+        for eq in parent.own_fixed() {
+            part.push_str(&format!(" AND {}", eq.describe()));
         }
         parts.push(part);
-        outer = parent.link.map(|link| (link, param));
+        outer = parent
+            .link
+            .map(|link| (link, param, parent.link_fixed().collect::<Vec<_>>()));
     }
     parts.join(" · ")
 }

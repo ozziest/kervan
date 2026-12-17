@@ -216,6 +216,10 @@ pub(crate) async fn check(
             scope.narrow(&mut query, db.backend())?;
         }
         query.where_in(key, typed_all(key, ids)?)?;
+        // A row of another type (`.where_eq(..)` on the related table) cannot be linked.
+        for eq in nested.relation.remote_fixed() {
+            query.where_eq(eq.column, eq.json())?;
+        }
         let found = db.all(&query).await?;
         let mut linked = Vec::new();
         let mut missing = false;
@@ -238,6 +242,13 @@ pub(crate) async fn check(
         entry.linked = linked;
     }
     Ok(())
+}
+
+/// The relation's fixed columns (`.where_eq(..)`) on a new related row.
+fn fix(nested: &Nested, row: &mut Record) {
+    for eq in nested.relation.remote_fixed() {
+        row.set(eq.column, eq.json());
+    }
 }
 
 fn stamp(nested: &Nested, row: &mut Record) {
@@ -263,6 +274,7 @@ pub(crate) async fn write_before(
         let row = match &entry.payload {
             Payload::Create(rows) => {
                 let mut row = rows.first().cloned().unwrap_or_default();
+                fix(nested, &mut row);
                 stamp(nested, &mut row);
                 db.insert_row(nested.view.table, &row).await?
             }
@@ -304,6 +316,7 @@ pub(crate) async fn write_after(
                 for row in rows {
                     let mut row = row.clone();
                     row.set(relation.remote, parent_key.clone());
+                    fix(nested, &mut row);
                     stamp(nested, &mut row);
                     stored.push(db.insert_row(nested.view.table, &row).await?);
                 }
@@ -318,13 +331,17 @@ pub(crate) async fn write_after(
                         .iter()
                         .map(|c| typed_one(*c, &now))
                         .collect::<Result<Vec<_>, _>>()?;
+                    // `.pivot_where_eq(..)`: every pivot row gets the fixed values.
+                    let fixed: Vec<_> = relation.pivot_fixed().collect();
                     let mut columns = vec![pivot.local.name, pivot.remote.name];
                     columns.extend(nested.pivot_timestamps.iter().map(|c| c.name));
+                    columns.extend(fixed.iter().map(|eq| eq.column.name));
                     let mut stmt = Query::insert();
                     stmt.into_table(pivot.table()).columns(columns);
                     for id in ids {
                         let mut row = vec![Expr::val(local.clone()), Expr::val(typed_one(pivot.remote, id)?)];
                         row.extend(stamps.iter().map(|v| Expr::val(v.clone())));
+                        row.extend(fixed.iter().map(|eq| Expr::val(eq.sql())));
                         stmt.values(row)
                             .map_err(|e| Halt::internal(format!("cannot build INSERT: {e}")))?;
                     }

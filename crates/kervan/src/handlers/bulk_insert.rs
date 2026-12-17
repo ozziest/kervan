@@ -23,7 +23,7 @@ use crate::record::Record;
 ///    For every item, before anything is written (each item is the request body its steps see):
 /// 2. `form.fillable`   item → form, only fillable keys
 /// 3. `form.validate`   rules + column types
-///    `form.bind_parent` [Resource::under] form[link] = URL value
+///    `form.bind_parent` [Resource::under] form[link] = URL value (+ the relation's fixed columns)
 /// 4. `form.references` [.must_exist]
 /// 5. `form.timestamps` [.timestamps]
 ///    → any item failed: 400 `validation` with `items: { "<index>": { field: [..] } }`, nothing written
@@ -100,7 +100,9 @@ async fn check_item<S: Send + Sync + 'static>(
 
     if let Some(link) = parent {
         step("form.bind_parent");
-        form.set(link.column, link.value.clone());
+        for (column, value) in link.equalities() {
+            form.set(column, value);
+        }
     }
 
     if !cfg.references.is_empty() {
@@ -129,7 +131,11 @@ pub fn describe_bulk_insert<S: Send + Sync + 'static>(cfg: &BulkInsert<S>, info:
     if let Some(parent) = parents.last()
         && let (Some(link), Some(param)) = (parent.link, parent.param)
     {
-        steps.push(Step::new("form.bind_parent", format!("{} = {{{param}}}", link.qualified())));
+        let mut detail = format!("{} = {{{param}}}", link.qualified());
+        for eq in parent.link_fixed() {
+            detail.push_str(&format!(", {}", eq.describe()));
+        }
+        steps.push(Step::new("form.bind_parent", detail));
     }
     if !cfg.references.is_empty() {
         steps.push(Step::new("form.references", references_detail(&cfg.references)));

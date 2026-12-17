@@ -22,6 +22,10 @@ pub(crate) fn insert<S>(op: &mut Op<'_>, components: &mut Components, errors: &E
     {
         op.line(format!("`{}` of every item is taken from `{{{param}}}`.", link.name));
         notes.push((link, format!("Taken from `{{{param}}}` in the URL; {OVERWRITTEN}")));
+        for eq in parent.link_fixed() {
+            op.line(format!("`{}` is always `{}`.", eq.column.name, eq.json()));
+            notes.push((eq.column, format!("Always `{}` (the relation's fixed condition); {OVERWRITTEN}", eq.json())));
+        }
     }
     if let Some((created, updated)) = e.timestamps {
         op.line(format!("`{}` and `{}` are set to the current time.", created.name, updated.name));

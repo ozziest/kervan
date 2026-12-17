@@ -9,6 +9,7 @@ mod auth;
 mod health;
 mod layers;
 mod mcp;
+mod notes;
 mod openapi;
 mod post_tags;
 mod posts;

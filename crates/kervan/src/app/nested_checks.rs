@@ -117,13 +117,14 @@ pub(crate) fn nested(at: &str, table: &Table, parent: &Form, list: &[Nested], er
                 )),
                 Some(pivot) => {
                     for column in &nested.pivot_timestamps {
-                        let link = *column == pivot.local || *column == pivot.remote;
+                        let link =
+                            *column == pivot.local || *column == pivot.remote || relation.fixed.contains(*column);
                         if column.table != pivot.table() || link || column.ty != crate::schema::ColumnType::Timestamp {
                             errors.push(BuildError::new(
                                 "KERVAN-E124",
                                 &here,
                                 format!(
-                                    "nested: .pivot_timestamps(..) of `{}` lists {}, which is not a timestamp column of {} other than its two link columns.",
+                                    "nested: .pivot_timestamps(..) of `{}` lists {}, which is not a timestamp column of {} other than its two link columns and its fixed columns.",
                                     relation.name,
                                     column.qualified(),
                                     pivot.table()
@@ -142,6 +143,19 @@ pub(crate) fn nested(at: &str, table: &Table, parent: &Form, list: &[Nested], er
             _ => None,
         };
         for column in columns {
+            if relation.fixed.contains(*column) {
+                errors.push(BuildError::new(
+                    "KERVAN-E124",
+                    &here,
+                    format!(
+                        "nested: .create([..]) of `{}` lists {}, a fixed column of the relation ({}); Kervan sets it.",
+                        relation.name,
+                        column.qualified(),
+                        relation.describe()
+                    ),
+                    format!("remove {} from .create([..]): the relation decides its value.", column.name),
+                ));
+            }
             if Some(*column) == fk {
                 errors.push(BuildError::new(
                     "KERVAN-E124",

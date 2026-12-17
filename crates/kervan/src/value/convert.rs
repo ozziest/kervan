@@ -146,7 +146,7 @@ fn null_of(ty: ColumnType) -> Sea {
 
 /// A PostgreSQL enum value carries its type, so the query says `$1::"type_name"` (PostgreSQL
 /// refuses a text parameter for an enum column). Without a type name (MySQL) it is plain text.
-fn enum_value(type_name: &'static str, value: &str) -> Sea {
+pub(crate) fn enum_value(type_name: &'static str, value: &str) -> Sea {
     if type_name.is_empty() {
         return Sea::String(Some(value.to_string()));
     }

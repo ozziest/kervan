@@ -187,6 +187,11 @@ and every endpoint of the resource then:
 The link column comes from the URL, so it may not be fillable or have rules on a nested write
 endpoint (`KERVAN-E019`). Use a field list without it.
 
+`Parent::from_relation(RELATION, segment).param(..)` takes the key and the link from a relation.
+When the relation has a fixed condition (`.where_eq(notes::TARGET_TYPE, "posts")`), the nested
+route also filters on it and insert sets it; that column cannot be fillable either
+(`KERVAN-E019`). See [shared tables](13-shared-tables.md#a-nested-route-on-a-shared-table).
+
 Only `.under(..)` nests a table. A relation or a foreign key never does: you decide which tables
 are published under which.
 
@@ -233,4 +238,7 @@ pivot rows, each in one transaction:
   pivot columns; `after_link` sees what changed. See
   [hooks and events](../03-business-logic/01-hooks-and-events.md).
 - A write invalidates the cache of the pivot table.
+- A shared pivot table with `.pivot_where_eq(..)` on the relation: the join holds the condition,
+  attach and sync write the fixed value into each new pivot row, and detach and sync delete only
+  rows with that value. See [shared tables](13-shared-tables.md#a-shared-pivot-table).
 - Setup mistakes are `KERVAN-E091`.

@@ -21,6 +21,7 @@ mod enums;
 mod explain;
 mod filter_reference;
 mod filtered_writes;
+mod fixed_relations;
 mod form_body;
 mod health;
 mod hooks;

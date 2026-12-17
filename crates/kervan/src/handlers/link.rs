@@ -88,6 +88,10 @@ pub async fn link<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Link<S>) 
         let typed = typed_all(relation.remote, &attach)?;
         let mut query = visible(&info, scope.as_ref(), ctx.db.backend())?;
         query.where_in(relation.remote, typed)?;
+        // A row of another type (`.where_eq(..)` on this table) cannot be linked.
+        for eq in relation.remote_fixed() {
+            query.where_eq(eq.column, eq.json())?;
+        }
         let found = keys(&ctx.db.all(&query).await?, relation.remote);
         if attach.iter().any(|id| !contains(&found, id)) {
             return Err(ApiError::validation(vec![(
@@ -97,7 +101,7 @@ pub async fn link<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Link<S>) 
             .into());
         }
     }
-    let values = pivot_values(pivot, &ctx.values)?;
+    let values = pivot_values(relation, pivot, &ctx.values)?;
 
     step("link.write");
     let parent_key = typed_one(pivot.local, &ctx.parent)?;
@@ -106,6 +110,10 @@ pub async fn link<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Link<S>) 
         stmt.from_table(pivot.table())
             .and_where(Expr::col((pivot.table(), pivot.local.name)).eq(parent_key.clone()))
             .and_where(Expr::col((pivot.table(), pivot.remote.name)).is_in(typed_all(pivot.remote, &detach)?));
+        // Only this relation's pivot rows (`.pivot_where_eq(..)`): a shared pivot keeps the others.
+        for eq in relation.pivot_fixed() {
+            stmt.and_where(Expr::col((eq.column.table, eq.column.name)).eq(eq.sql()));
+        }
         ctx.db.execute(&stmt).await?;
     }
     if !attach.is_empty() {
@@ -252,19 +260,26 @@ pub(crate) fn typed_all(column: Column, values: &[Value]) -> Result<Vec<SqlValue
     values.iter().map(|v| typed_one(column, v)).collect()
 }
 
-/// `ctx.values`, typed: columns of the pivot table other than its two link columns.
-fn pivot_values(pivot: Pivot, values: &[(Column, Value)]) -> Result<Vec<(Column, SqlValue)>, Halt> {
-    values
+/// `ctx.values`, typed: columns of the pivot table other than its two link columns and its fixed
+/// columns; then the relation's fixed columns (`.pivot_where_eq(..)`), which every pivot row gets.
+fn pivot_values(relation: Relation, pivot: Pivot, values: &[(Column, Value)]) -> Result<Vec<(Column, SqlValue)>, Halt> {
+    let mut out = values
         .iter()
         .map(|(column, value)| {
-            if column.table != pivot.table() || *column == pivot.local || *column == pivot.remote {
+            if column.table != pivot.table()
+                || *column == pivot.local
+                || *column == pivot.remote
+                || relation.fixed.contains(*column)
+            {
                 return Err(Halt::internal(format!(
-                    "before_link: ctx.set({}) must name a column of {} other than its two link columns",
+                    "before_link: ctx.set({}) must name a column of {} other than its two link columns and its fixed columns",
                     column.qualified(),
                     pivot.table()
                 )));
             }
             Ok((*column, typed_one(*column, value)?))
         })
-        .collect()
+        .collect::<Result<Vec<_>, Halt>>()?;
+    out.extend(relation.pivot_fixed().map(|eq| (eq.column, eq.sql())));
+    Ok(out)
 }

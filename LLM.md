@@ -61,6 +61,7 @@ my-api/
         ├── users.rs            # pub fn users(api: &mut Api): one statement per endpoint, then hooks
         ├── posts.rs            # pub fn posts(..) for /posts, pub fn user_posts(..) for /users/{user_id}/posts
         ├── post_tags.rs        # a pivot table: the posts ↔ tags relation and /posts/{post_id}/tags (section 6.15)
+        ├── notes.rs            # a shared table (target_type, target_id): POST_NOTES with .where_eq and /posts/{post_id}/notes (6.18)
         └── tags.rs             # a table made by a preset: a few lines
 ```
 
@@ -301,6 +302,7 @@ pub fn build(
     tables::user_posts(&mut api); // /api/users/{user_id}/posts
     tables::tags(&mut api); // /api/tags
     tables::post_tags(&mut api); // /api/posts/{post_id}/tags: links between posts and tags
+    tables::post_notes(&mut api); // /api/posts/{post_id}/notes: rows of the shared notes table
     routes::health(&mut api); // /api/health
     routes::upload(&mut api); // /api/uploads
     auth::whoami(&mut api); // /api/whoami
@@ -968,6 +970,9 @@ are required (`KERVAN-E018`). Every endpoint of the resource then does three thi
   ```
 - `Parent::from_relation(POSTS, "users").param("user_id")` takes the key and link from a
   `has_many` relation you wrote (6.18). It is still your line of code that nests the table.
+  It also takes the relation's fixed conditions (`.where_eq(notes::TARGET_TYPE, "posts")`):
+  reads filter on them, insert sets them, and they must not be fillable or have rules
+  (`KERVAN-E019`). See 6.18, "Shared tables".
 - `.soft_delete(col)` on a `Parent` turns a soft-deleted parent into a 404.
 - Hooks read the parent id with `ctx.req.param("user_id")`. The parent row is not in the context;
   query it if you need it.
@@ -1945,6 +1950,7 @@ depth) plus `where_in_select`, which `?q=` does not have:
 | `where_ilike(c, p)` / `where_not_ilike(..)` | case-insensitive; PostgreSQL and MySQL |
 | `where_in_select(c, select, filter)` | `c IN (SELECT select FROM <select's table> WHERE filter)` |
 | `where_not_in_select(c, select, filter)` | `c NOT IN (SELECT .. WHERE select IS NOT NULL AND filter)` |
+| `Scope::fixed(RELATION)` | the relation's fixed conditions (6.18), `all()` without any: `Scope::where_in_select(activities::ID, audiences::TARGET_ID, Scope::fixed(AUDIENCES).and_in(audiences::DEPARTMENT_ID, ids))`. All conditions, on whichever table: a `through` with both `.where_eq` and `.pivot_where_eq` spans two tables |
 | `a.and(b)`, `Scope::every([..])` | `a AND b`; an empty list is `all()` |
 | `a.or(b)`, `Scope::any([..])` | `a OR b`; an empty list is `none()` |
 | `.and_eq(c, v)`, `.and_in(c, vs)` | shorthands for `.and(where_eq(..))`, `.and(where_in(..))` |
@@ -2106,6 +2112,9 @@ async fn stamp(mut ctx: BeforeLink) -> HookResult<BeforeLink> {
 
 - The pivot table can still be published as an ordinary resource when its rows have more to
   say (a grade per enrollment, edited by itself). Both ways work side by side.
+- A shared pivot (`audiences(target_type, target_id, department_id)`):
+  `.pivot_where_eq(audiences::TARGET_TYPE, "activities")` on the relation. Reads join with it,
+  attach and sync write it, detach and sync delete only those rows (6.18, "Shared tables").
 
 ### 6.16 Concurrent edits: `.version(..)`, ETag and If-Match
 
@@ -2410,6 +2419,82 @@ users
 - An include or `must_exist` names a relation that starts at the resource's table; another
   table's relation is `KERVAN-E020` (include) or `KERVAN-E010` (`must_exist`).
 
+#### Shared tables: fixed conditions (`.where_eq`, `.pivot_where_eq`)
+
+A shared (polymorphic) table serves several tables: `notes(target_type, target_id, body)`, where
+`target_type = 'posts'` means `target_id` is a post's id. A plain relation would mix the owners'
+rows, so the relation states which rows are its own. From `golden/src/tables/notes.rs`:
+
+```rust golden=src/tables/notes.rs#post_notes_relation
+/// `posts.id ← notes.target_id`, only the rows with `target_type = 'posts'`. Every use of the
+/// relation adds that condition, and every write through it sets the column, so the client
+/// never sends `target_type`. Checked while compiling: `target_type` is a column of notes and
+/// `'posts'` fits its `VARCHAR(20)`.
+pub const POST_NOTES: Relation =
+    Relation::has_many("notes", posts::ID, notes::TARGET_ID).where_eq(notes::TARGET_TYPE, "posts");
+```
+
+| Method (all `const`, chained after the constructor) | Column | Value types |
+|---|---|---|
+| `.where_eq(col, "text")`, `.where_eq_int(col, n)`, `.where_eq_bool(col, b)` | of the other table | `&'static str` for `Text`, `Varchar(n)` (at most `n` chars), `Enum` (one of its values); `i64` for `Integer` (32-bit range) / `BigInt`; `bool` for `Boolean` |
+| `.pivot_where_eq(..)`, `.pivot_where_eq_int(..)`, `.pivot_where_eq_bool(..)` | of the pivot table (`through` only) | same |
+
+Compile errors (const assertions): a column of another table, a link column, a value that does
+not fit, the same column twice, more than 4 conditions, `pivot_where_eq` without a pivot.
+
+What it does, everywhere the relation is used (nothing to repeat on endpoint lines):
+
+| Use | Effect |
+|---|---|
+| include (`?with=notes`) | `AND notes.target_type = 'posts'` |
+| related filter (`?q=`) | inside the `EXISTS`; for has_one in the `LEFT JOIN .. ON` (a row of another type is `null`) |
+| nested route `Parent::from_relation(REL, ..)` | `query.base` filters on it, `form.bind_parent` sets it; for has_one the parent check requires it (404 otherwise). `Parent::new(..).link(..)` carries no condition |
+| `.through(REL)` resource and attach / detach / sync | the pivot join holds `.pivot_where_eq`; attach and sync write it into each new pivot row; detach and sync delete only rows with it; an `attach` id must match `.where_eq` (`reference`) |
+| nested writes (6.21) | created rows and pivot rows get the value; a linked key must match (`reference`) |
+| `Scope::fixed(REL)` (6.14) | the conditions as a scope, for a `where_in_select` on the shared table |
+| `REL.describe()`, `--explain` | `posts.id ← notes.target_id WHERE notes.target_type = 'posts'` |
+
+The client never sends a fixed column: on a nested route it must not be fillable or have rules
+(`KERVAN-E019`); in a nested write's `.create([..])` it is `KERVAN-E124`; a `before_link` hook
+may not `ctx.set(..)` it (500). The nested route of golden:
+
+```rust golden=src/tables/notes.rs#post_notes_routes
+pub fn post_notes(api: &mut Api) {
+    // /posts/{post_id}/notes: the relation is the parent, so the route also filters on
+    // `target_type = 'posts'` and insert sets it (with `target_id` from the URL).
+    let post_notes = api.resource("notes", &notes::TABLE);
+    post_notes.under(Parent::from_relation(POST_NOTES, "posts").param("post_id"));
+    post_notes.middleware(middlewares::notice_admin); // the post must be visible (`visible_posts`)
+    post_notes.middleware(kervan::auth::optional("auth"));
+
+    // GET /posts/{post_id}/notes
+    post_notes.paginate(PAGINATE_DEFAULTS);
+
+    // POST /posts/{post_id}/notes  {"body": ".."}  → target_type = 'posts', target_id = {post_id}
+    post_notes
+        .insert()
+        .with(admin_only)
+        .fillable([notes::BODY])
+        .validation(Rules::new().field(notes::BODY, [required(), max(500)]));
+}
+```
+
+A shared pivot as a many-to-many (`audiences(target_type, target_id, department_id)`):
+
+```rust
+pub const DEPARTMENTS: Relation =
+    Relation::through("departments", activities::ID, audiences::TARGET_ID, audiences::DEPARTMENT_ID, departments::ID)
+        .pivot_where_eq(audiences::TARGET_TYPE, "activities");
+```
+
+- `Relation::where_eq` is not `Include::where_eq` (9.2): the include one narrows one include on
+  one endpoint ("approved comments only"); the relation one decides which rows belong to the
+  relation at all, for reads and writes.
+- Designing new tables: one table per owner (`post_notes`, `tag_notes`) with a real foreign key
+  is equally good, and the number of tables is not a concern. Use a shared table only when it
+  exists already or its rows are handled the same for every owner, and then **always** with
+  `.where_eq` on every relation that reads it; without it, the owners' rows mix.
+
 ### 6.19 The actor: `api.actor(f)`, who is asking
 
 Auth (6.13) says which signed-in **user** sent a request. Your rules usually need more: the
@@ -2650,6 +2735,9 @@ Other methods on `Nested`: `.validation(Rules)` (replaces; every rule column mus
   `not_allowed` (`author.role`, `comments.1.post_id`), even without `.reject_unknown()`.
 - The client never sets the parent link: a `has_many` foreign key in `.create([..])` is
   `KERVAN-E124`. Sending both `author` and `user_id` is a field error `prohibited` on `user_id`.
+- A relation's fixed columns (6.18, `.where_eq`) are set by Kervan on every created row, and
+  `.pivot_where_eq` values on every pivot row. Listing one in `.create([..])` is `KERVAN-E124`;
+  sending one is `not_allowed`. A key to link must match `.where_eq` (else `reference`).
 - Validation of every row (the parent's and each related row's: rules + column types) runs first
   and the errors come back **together** in one `400 validation`, under the full path:
   `author.email`, `comments.3.body`. Shape errors: `object` (has_one item not an object),
@@ -2681,9 +2769,9 @@ links), `nested.<name>` for each has_one before `action.insert` and for each has
 that does not match the relation's kind, a view of another table, a name that is also a fillable
 column, a relation written twice, or a mode the kind does not have: has_many only creates, through
 only links), `KERVAN-E122` (has_many / through without `.max_items(n)`, `n` outside 1 to 1000, or
-`.max_items` on has_one), `KERVAN-E124` (the has_many foreign key in `.create([..])`;
-`.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table, or on a relation
-without one). `.create([..])` and `.validation(..)` get the usual form checks against the related
+`.max_items` on has_one), `KERVAN-E124` (the has_many foreign key or a fixed column of the
+relation in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the
+pivot table, or is a link or fixed column, or on a relation without one). `.create([..])` and `.validation(..)` get the usual form checks against the related
 table (`KERVAN-E010`, `E004`, `E011`).
 
 **Not yet:** nested writes on `update` / `patch` (modes `replace`, `upsert`, `sync`), more than one
@@ -3802,7 +3890,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E016 | timestamps/touch column is not a Timestamp |
 | KERVAN-E017 | soft_delete column (resource or parent) is not a nullable Timestamp |
 | KERVAN-E018 | `Parent` without `param` or `link`, a bad segment or param, or a param used twice |
-| KERVAN-E019 | nested resource: the parent link column is fillable or has rules |
+| KERVAN-E019 | nested resource: the parent link column, or a fixed column of the relation the parent was made from (`Parent::from_relation`), is fillable or has rules |
 | KERVAN-E021 | the view (resource, endpoint or include) is for another table |
 | KERVAN-E022 | related filter on a has_many or through relation back to the same table |
 | KERVAN-E023 | `must_exist` got a has_many or through relation |
@@ -3865,7 +3953,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E116 | `patch_where` / `delete_where` without `.require_filter()` + `.filter(..)` and without `.where_eq(..)`: a request without `q` would reach every row |
 | KERVAN-E121 | `.nested(..)`: a relation that does not start at the endpoint's table, a constructor of another kind, a view of another table, a name that is also a fillable column, a relation twice, or a mode the kind lacks (has_many only `.create`, through only `.link`, has_one needs one) |
 | KERVAN-E122 | `.nested(..)` has_many / through without `.max_items(n)` or with `n` outside 1 to 1000; `.max_items` on has_one |
-| KERVAN-E124 | `.nested(..)`: the has_many foreign key in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or a link column), or on a relation without a pivot |
+| KERVAN-E124 | `.nested(..)`: the has_many foreign key or a fixed column of the relation in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or a link or fixed column), or on a relation without a pivot |
 | KERVAN-E065 | MCP tokens: a scope without `mcp_auth`, `mcp_auth` without profiles, a `public_url` or authorization server that is not https (or has a path), no authorization server |
 
 ## 10.1 Database URLs and TLS
@@ -3972,6 +4060,7 @@ These are planned but not built:
 | hiding rows with a policy | the rows still show in lists, counts and includes | a row scope (6.14); a policy answers writes only |
 | `ctx.actor()` with a `Policy<_, Caller>` but no `api.actor(..)` | `KERVAN-E112` at startup | `api.actor(load_caller)` once in `build()` |
 | `.fillable(..)` not found in a preset | `impl Endpoint` has no body methods | take `&mut impl WriteEndpoint` |
+| a relation to a shared table (`target_type`, `target_id`) without `.where_eq` | includes, filters and writes mix the owners' rows | `Relation::has_many(..).where_eq(TARGET_TYPE, "posts")` (6.18) |
 | `users.insert()` written twice | `KERVAN-E030` at startup | one statement per endpoint; append settings in that statement |
 | `paginate()` with no argument | compile error | `paginate(PAGINATE_DEFAULTS)` (section 9) |
 | `const RULES: Rules = ..` | compile error: not const | `fn validation() -> Rules` |

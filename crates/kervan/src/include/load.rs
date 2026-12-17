@@ -84,6 +84,13 @@ async fn load_one(
             base.select_pivot(*column, pivot_alias(*column))?;
         }
     }
+    // has_one / has_many: the relation's fixed conditions (`audiences.target_type =
+    // 'activities'`). A through relation's are added by `through` above.
+    if !keys.is_empty() && relation.pivot.is_none() {
+        for eq in relation.remote_fixed() {
+            base.where_eq(eq.column, eq.json())?;
+        }
+    }
     for chunk in keys.chunks(CHUNK) {
         let typed = chunk
             .iter()

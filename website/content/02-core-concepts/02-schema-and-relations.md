@@ -86,6 +86,19 @@ A `through` relation works in includes and related filters like `has_many`. To a
 links, publish a resource with `.through(..)` and attach, detach and sync endpoints:
 [resources](01-resources-and-endpoints.md#links-over-a-pivot-table).
 
+### Shared tables: `.where_eq(..)`
+
+A table that serves several tables (`notes(target_type, target_id, ..)`) needs a relation that
+also says which rows are its own. `.where_eq(column, value)` adds that fixed condition:
+
+```rust golden=src/tables/notes.rs#post_notes_relation
+```
+
+Includes, related filters, nested routes and nested writes all add
+`notes.target_type = 'posts'`, and writes through the relation set it. A shared pivot table uses
+`.pivot_where_eq(..)`. The column, the value's type and its length are checked while compiling.
+See [shared tables](13-shared-tables.md).
+
 `kervan relations suggest` prints relation drafts from the database's foreign keys. It writes
 nothing: copy what you need and fix the names.
 

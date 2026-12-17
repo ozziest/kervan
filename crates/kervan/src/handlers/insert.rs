@@ -18,7 +18,7 @@ use crate::policy::Action;
 ///    ▸ authorize       [.nested] each related row to create: its own table's create rules → 403
 /// 2. `form.validate`   rules + column types, of the row and of each related row → 400 `{ errors }`
 ///    `nested.check`    [.nested] each key to link is a row the client may see → 400
-///    `form.bind_parent` [Resource::under] form[link] = URL value
+///    `form.bind_parent` [Resource::under] form[link] = URL value (+ the relation's fixed columns)
 /// 3. `form.references` [.must_exist] → 400 `{ errors }`
 /// 4. `form.timestamps` [.timestamps]
 /// 5. ▸ before_insert   ctx: BeforeInsert
@@ -62,7 +62,9 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
 
     if let Some(link) = parent {
         step("form.bind_parent");
-        form.set(link.column, link.value);
+        for (column, value) in link.equalities() {
+            form.set(column, value);
+        }
     }
 
     if !cfg.references.is_empty() {
@@ -128,7 +130,11 @@ pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, info: &Endpoin
     if let Some(parent) = parents.last()
         && let (Some(link), Some(param)) = (parent.link, parent.param)
     {
-        steps.push(Step::new("form.bind_parent", format!("{} = {{{param}}}", link.qualified())));
+        let mut detail = format!("{} = {{{param}}}", link.qualified());
+        for eq in parent.link_fixed() {
+            detail.push_str(&format!(", {}", eq.describe()));
+        }
+        steps.push(Step::new("form.bind_parent", detail));
     }
     if !cfg.references.is_empty() {
         steps.push(Step::new("form.references", references_detail(&cfg.references)));

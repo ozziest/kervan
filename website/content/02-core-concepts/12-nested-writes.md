@@ -88,6 +88,11 @@ More settings:
 - The client never chooses the parent. A comment's `post_id` is set by Kervan; sending it is
   `not_allowed` on `comments.0.post_id`, and listing it in `.create([..])` stops the app at
   startup (`KERVAN-E124`).
+- A relation's fixed columns ([shared tables](13-shared-tables.md)) are set by Kervan too:
+  a new `notes` row through `has_many(..).where_eq(notes::TARGET_TYPE, "posts")` gets
+  `target_type = 'posts'`, sending it is `not_allowed`, and listing it in `.create([..])` is
+  `KERVAN-E124`. A through link writes `.pivot_where_eq(..)` values into each pivot row. A key
+  to link must match the relation's `.where_eq(..)`; a row of another type is a `reference` error.
 - A has_one can come one way only: sending both `author` and `user_id` is `prohibited` on
   `user_id`.
 - A key to link must be a row the client may see: the related table's
@@ -183,7 +188,7 @@ the [generated client types](../05-api-and-clients/05-js-client.md#nested-writes
 |---|---|
 | `KERVAN-E121` | the relation does not start at the endpoint's table; `Nested::has_one` with a has_many relation (or the like); the view is of another table; the relation's name is also a fillable column; a relation written twice; a mode the kind does not have (has_many only creates, through only links, has_one needs one of the two) |
 | `KERVAN-E122` | has_many or through without `.max_items(n)`, or `n` outside 1 to 1000; `.max_items` on has_one |
-| `KERVAN-E124` | the has_many foreign key in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table, or on a relation without a pivot table |
+| `KERVAN-E124` | the has_many foreign key or a fixed column of the relation in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or is a link or fixed column), or on a relation without a pivot table |
 | `KERVAN-E109` | a related table whose policy has no `create` rule; a pivot table with a policy |
 
 `.create([..])` and `.validation(..)` also get the checks every form gets, against the related

@@ -166,7 +166,7 @@ the place it comes from and what to change. Nothing is served until the list is 
 | `KERVAN-E016` | timestamps/touch column is not a Timestamp |
 | `KERVAN-E017` | soft_delete column (resource or parent) is not a nullable Timestamp |
 | `KERVAN-E018` | `Parent` without `param` or `link`, a bad segment or param, or a param used twice |
-| `KERVAN-E019` | nested resource: the parent link column is fillable or has rules |
+| `KERVAN-E019` | nested resource: the parent link column, or a fixed column of the relation the parent was made from (`Parent::from_relation`), is fillable or has rules |
 | `KERVAN-E020` | a related filter's or include's relation does not start at its table (or is named like it / included twice) |
 | `KERVAN-E021` | the view (resource, endpoint or include) is for another table |
 | `KERVAN-E022` | related filter on a list relation (`has_many` or `through`) back to the same table |
@@ -234,4 +234,4 @@ the place it comes from and what to change. Nothing is served until the list is 
 | `KERVAN-E116` | `patch_where` / `delete_where` that a request without `q` would run on every row: add `.require_filter()` with a `.filter(..)`, or a `.where_eq(..)` |
 | `KERVAN-E121` | `.nested(..)`: a relation that does not start at the endpoint's table, a constructor that does not match the relation's kind, a view of another table, a name that is also a fillable column, a relation written twice, or a mode the kind does not have |
 | `KERVAN-E122` | `.nested(..)` has_many or through without `.max_items(n)`, or with `n` outside 1 to 1000; `.max_items` on has_one |
-| `KERVAN-E124` | `.nested(..)`: the has_many foreign key in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table, or on a relation without one |
+| `KERVAN-E124` | `.nested(..)`: the has_many foreign key or a fixed column of the relation (`.where_eq(..)`) in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or is a link or fixed column), or on a relation without one |

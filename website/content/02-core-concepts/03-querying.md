@@ -179,6 +179,9 @@ relation is an `EXISTS` subquery, so a row comes once however many related rows 
 - A `$or.` key and a separate array group are separate `EXISTS`, so they may match different rows.
 - Soft-deleted related rows and rows outside the related table's row scope never match.
 - A list relation back to the same table cannot be filtered (`KERVAN-E022`).
+- A relation's fixed condition ([shared tables](13-shared-tables.md)) is part of the `EXISTS`,
+  or of the has_one join's `ON`: `?q={"notes.body":"x"}` sees only the post notes, and a has_one
+  row of another type counts as missing (`{"cover.url":null}` matches it).
 
 ## Deleted rows
 

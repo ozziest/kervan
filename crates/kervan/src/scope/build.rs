@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::{Arg, Kind, Node, Scope};
 use crate::query::{Connector, Op};
-use crate::schema::Column;
+use crate::schema::{Column, Relation};
 
 impl Scope {
     /// Every row (no condition).
@@ -141,6 +141,36 @@ impl Scope {
             return Self::none();
         }
         node(Node::Select { column, negated: false, select, filter: Box::new(filter) })
+    }
+
+    /// The fixed conditions of a relation ([`Relation::where_eq`]), as a scope:
+    /// `audiences.target_type = 'activities'`. `all()` when it has none. Meant as the filter of
+    /// a [`Scope::where_in_select`] that reads the relation's shared table, so the inner query
+    /// sees only this relation's rows:
+    ///
+    /// ```
+    /// # use kervan::schema::{Column, ColumnType, Relation};
+    /// # const ACTIVITIES_ID: Column = Column::new("activities", "id", ColumnType::BigInt);
+    /// # const TARGET_ID: Column = Column::new("audiences", "target_id", ColumnType::BigInt);
+    /// # const TARGET_TYPE: Column = Column::new("audiences", "target_type", ColumnType::Text);
+    /// # const DEPARTMENT_ID: Column = Column::new("audiences", "department_id", ColumnType::BigInt);
+    /// # const AUDIENCES: Relation = Relation::has_many("audiences", ACTIVITIES_ID, TARGET_ID).where_eq(TARGET_TYPE, "activities");
+    /// # use kervan::scope::Scope;
+    /// // activities.id IN (SELECT audiences.target_id FROM audiences
+    /// //   WHERE audiences.target_type = 'activities' AND audiences.department_id IN (3, 4))
+    /// let mine = Scope::where_in_select(ACTIVITIES_ID, TARGET_ID, Scope::fixed(AUDIENCES).and_in(DEPARTMENT_ID, [3, 4]));
+    /// ```
+    ///
+    /// All of the relation's conditions, on whichever table they are: for a `through` relation
+    /// with both `.where_eq(..)` and `.pivot_where_eq(..)` they are on two tables, and a
+    /// `where_in_select` reads one (a 500 that names the column otherwise).
+    pub fn fixed(relation: Relation) -> Self {
+        Self::every(
+            relation
+                .fixed
+                .iter()
+                .map(|eq| Self::where_eq(eq.column, eq.json())),
+        )
     }
 
     /// `column NOT IN (SELECT ..)`: the rows whose `column` is none of those values. Rows where

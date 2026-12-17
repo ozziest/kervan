@@ -49,6 +49,7 @@ pub fn build(
     tables::user_posts(&mut api); // /api/users/{user_id}/posts
     tables::tags(&mut api); // /api/tags
     tables::post_tags(&mut api); // /api/posts/{post_id}/tags: links between posts and tags
+    tables::post_notes(&mut api); // /api/posts/{post_id}/notes: rows of the shared notes table
     routes::health(&mut api); // /api/health
     routes::upload(&mut api); // /api/uploads
     auth::whoami(&mut api); // /api/whoami

@@ -51,6 +51,7 @@ which `?q=` cannot.
 | `where_ilike(c, pattern)` / `where_not_ilike(..)` | case-insensitive `LIKE`; PostgreSQL and MySQL |
 | `where_in_select(c, select, filter)` | `c IN (SELECT select FROM <its table> WHERE filter)` |
 | `where_not_in_select(c, select, filter)` | `c NOT IN (SELECT ..)` |
+| `Scope::fixed(RELATION)` | the relation's fixed conditions (`target_type = 'posts'`), `all()` without any; the filter of a `where_in_select` on a shared table |
 | `a.and(b)`, `Scope::every([a, b, ..])` | `a AND b`; an empty list is `all()` |
 | `a.or(b)`, `Scope::any([a, b, ..])` | `a OR b`; an empty list is `none()` |
 | `.and_eq(c, v)`, `.and_in(c, values)` | short for `.and(Scope::where_eq(..))`, `.and(Scope::where_in(..))` |
@@ -97,6 +98,18 @@ async fn visible_shifts(ctx: ScopeCtx<AppState>) -> ScopeResult {
 - Nothing is added that you did not write: the other table's own row scope and soft delete are
   **not** applied inside. If deleted departments must not count, say so:
   `Scope::where_eq(departments::MANAGER_ID, me).and(Scope::where_null(departments::DELETED_AT))`.
+- When the other table is shared by several tables (`audiences(target_type, target_id, ..)`),
+  add the relation's fixed condition with `Scope::fixed(RELATION)`, or rows of another type
+  with the same id count too:
+
+  ```rust
+  // activities.id IN (SELECT audiences.target_id FROM audiences
+  //   WHERE audiences.target_type = 'activities' AND audiences.department_id IN (3, 4))
+  Scope::where_in_select(activities::ID, audiences::TARGET_ID, Scope::fixed(AUDIENCES).and_in(audiences::DEPARTMENT_ID, [3, 4]))
+  ```
+
+  It is `all()` for a relation without fixed conditions. See
+  [shared tables](../02-core-concepts/13-shared-tables.md#row-scopes).
 - `filter = Scope::none()` makes `where_in_select` `none()` and `where_not_in_select` `all()`.
 - `where_not_in_select` adds `<select> IS NOT NULL` to the inner query. In SQL, one `NULL` in
   a `NOT IN` list lets no row through; Kervan leaves those out so that cannot happen.

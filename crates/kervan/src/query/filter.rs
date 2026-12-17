@@ -204,7 +204,12 @@ fn exists(relation: Relation, inner: Condition, related: &RelatedRows) -> Expr {
             Expr::col((pivot.table(), pivot.local.name)).equals((local.table, local.name))
         }
     };
-    let mut cond = Cond::all().add(link).add(inner);
+    let mut cond = Cond::all().add(link);
+    // `AND audiences.target_type = 'activities'`: the relation's fixed conditions (both tables).
+    for eq in relation.fixed.iter() {
+        cond = cond.add(Expr::col((eq.column.table, eq.column.name)).eq(eq.sql()));
+    }
+    cond = cond.add(inner);
     if let Some(extra) = related.get(relation.name) {
         cond = cond.add(extra.clone());
     }
