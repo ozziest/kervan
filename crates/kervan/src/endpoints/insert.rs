@@ -1,4 +1,4 @@
-use super::{Endpoint, EndpointCommon, Nested, WriteEndpoint, WriteParts};
+use super::{Endpoint, EndpointCommon, Key, Nested, WriteEndpoint, WriteParts};
 use crate::context::{AfterInsert, BeforeInsert};
 use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
@@ -13,8 +13,10 @@ pub struct Insert<S> {
     pub(crate) timestamps: Option<(Column, Column)>,
     pub(crate) before_insert: Slot<BeforeInsert<S>>,
     pub(crate) after_insert: Slot<AfterInsert<S>>,
+    /// `.key(..)`: the primary key is generated before `before_insert`.
+    pub(crate) key: Option<Key>,
     /// `.nested(..)`, in order.
-    pub(crate) nested: Vec<Nested>,
+    pub(crate) nested: Vec<Nested<S>>,
     /// Every table's policy, set by `Api::build()`: nested rows run their own table's policy
     /// even when this endpoint has `.skip_policy(..)` for its own table.
     pub(crate) nested_policies: crate::policy::Policies,
@@ -27,6 +29,7 @@ pub(crate) fn insert<S: Send + Sync + 'static>() -> Insert<S> {
         form: Form::new(),
         references: Vec::new(),
         timestamps: None,
+        key: None,
         before_insert: Slot::new("before_insert"),
         after_insert: Slot::new("after_insert"),
         nested: Vec::new(),
@@ -48,9 +51,16 @@ impl<S: Send + Sync + 'static> Insert<S> {
         self
     }
 
+    /// Generates the primary key before `before_insert` (`Key::uuid_v7()`), for keys the
+    /// database does not generate. The key may not be fillable (`KERVAN-E118`).
+    pub fn key(&mut self, key: Key) -> &mut Self {
+        self.key = Some(key);
+        self
+    }
+
     /// Writes a relation in the same request (appends): see `Nested`. The endpoint then always
     /// runs in one transaction, so a failed related row leaves nothing written.
-    pub fn nested(&mut self, nested: Nested) -> &mut Self {
+    pub fn nested(&mut self, nested: Nested<S>) -> &mut Self {
         self.nested.push(nested);
         self
     }

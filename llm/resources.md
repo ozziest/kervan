@@ -118,7 +118,8 @@ table with a row scope, "Row scopes" in [access.md](access.md)), and its hooks a
 | `.reject_unknown()` (trait `WriteEndpoint`; unknown body keys → 400) | ✔ | | | | ✔ | ✔ | | |
 | `.form(Form)` (trait `WriteEndpoint`, replaces fillable + rules; for presets) | ✔ | | | | ✔ | ✔ | | |
 | `.timestamps(created, updated)` | ✔ | | | | | | | |
-| `.nested(Nested::..)` (appends; related rows in the same request, [nested-writes.md](nested-writes.md)) | ✔ | | | | | | | |
+| `.nested(Nested::..)` (appends; related rows in the same request, [nested-writes.md](nested-writes.md)) | ✔ | | | | ✔ | ✔ | | |
+| `.key(Key::uuid_v7())` (generated primary key) | ✔ | | | | | | | |
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
 | `.view(View)` (replaces) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | |
 | `.per_page(n)` / `.max_per_page(n)` (replace one value of the `PerPage`) | | ✔ | | | | | | |
@@ -226,7 +227,7 @@ hook when only one endpoint needs it.
 ## Handler flows (`kervan::handlers::*`; the steps `--explain` prints and `x-kervan-steps` records)
 
 ```
-insert:   [parents.check] → form.fillable → [▸authorize] → form.validate → [nested.check] → [form.bind_parent] → [form.references] → [form.timestamps] → ▸before_insert
+insert:   [parents.check] → form.fillable → [▸authorize] → form.validate → [nested.check] → [form.bind_parent] → [form.references] → [form.timestamps] → [form.key] → ▸before_insert
           → [nested.<has_one>] → action.insert → [nested.<has_many / through>] → ▸after_insert → 201   (nested.*: nested-writes.md)
 paginate: query.parse → query.base → ▸before_query → [▸scope] → query.paginate (q, sort, pk; COUNT + LIMIT, or LIMIT + 1 with without_total) → [include.load] → ▸after_query → [view] → 200
 cursor_paginate: query.parse → query.base → ▸before_query → [▸scope] → query.cursor (q, order, pk; cursor checked → WHERE beyond it; LIMIT + 1) → [include.load] → ▸after_query → [view] → 200
@@ -234,7 +235,9 @@ list_all: query.parse → query.base → ▸before_query → [▸scope] → quer
 show:     query.parse → query.base → ▸before_query → [▸scope] → query.find (q; 404) → [include.load] → ▸after_query → [view] → 200
 search:   query.parse (text, [q]) → query.base → ▸before_query → [▸scope] → search.engine (text + keys + q + scope → ids, total; 503) → query.fetch (pk IN ids AND q) → [include.load] → ▸after_query → [view] → [search.highlight] → 200
 update:   query.base → ▸before_query → [▸scope] → query.find(404) → [precondition.check] → ▸after_query → form.fillable → form.validate
-          → [form.references] → [form.touch] → ▸before_update → action.update → ▸after_update → 200
+          → [nested.check] → [form.references] → [form.touch] → ▸before_update → [nested.<has_one>] → action.update
+          → [nested.<has_many / through>] → ▸after_update → 200   (with .nested: [nested.<name>.input] and the created rows' policies before form.validate)
+put_nested (resource.put_nested(n), PUT /{path}/{id}/<body key>): the update flow with no fillable columns
 patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
 delete:   query.base → ▸before_query → [▸scope] → query.find(404) → [precondition.check] → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
 force_delete: same as delete; query.base includes soft-deleted rows and action.delete is always a DELETE

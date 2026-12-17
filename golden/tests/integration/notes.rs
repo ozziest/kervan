@@ -62,3 +62,51 @@ async fn a_post_reads_and_writes_only_its_own_notes() {
     })
     .await;
 }
+
+/// `"notes": [".."]` on `POST /posts` and `PATCH /posts/{id}` (`notes_nested` in
+/// `src/tables/posts.rs`): `.input(..)` turns plain texts into rows, `before_each` tidies them,
+/// `.replace()` makes the patch list the post's notes.
+#[tokio::test]
+async fn a_post_writes_its_notes_in_the_same_request() {
+    each_backend(|env| async move {
+        let user = env
+            .client
+            .post("/api/users", json!({ "email": "a@x.io", "name": "Author" }))
+            .await
+            .body["id"]
+            .as_i64()
+            .unwrap_or_default();
+        let r = env
+            .admin
+            .post(
+                "/api/posts",
+                json!({ "user_id": user, "title": "Live", "body": "...", "published": true, "notes": ["  Check the dates ", "Ask Ada"] }),
+            )
+            .await;
+        assert_eq!(r.status, 201, "[{}] {}", env.backend, r.text);
+        let post = r.body["id"].as_i64().unwrap_or_default();
+        assert_eq!(bodies(&r.body["notes"]), ["Check the dates", "Ask Ada"], "[{}] before_each trimmed", env.backend);
+        assert_eq!(r.body["notes"][0]["target_id"], post, "[{}] {}", env.backend, r.text);
+        assert!(r.body["notes"][0].get("target_type").is_none(), "[{}] the view hides it", env.backend);
+
+        // Not the shape the input type takes: 400 on `notes`, nothing written.
+        let bad = json!({ "user_id": user, "title": "X", "body": "...", "published": true, "notes": [{ "body": "x" }] });
+        let r = env.admin.post("/api/posts", bad).await;
+        assert_eq!(r.status, 400, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["errors"]["notes"][0]["code"], "input", "[{}] {}", env.backend, r.text);
+        // The rules still run on what the hook gave.
+        let empty = json!({ "user_id": user, "title": "X", "body": "...", "published": true, "notes": [""] });
+        let r = env.admin.post("/api/posts", empty).await;
+        assert_eq!(r.body["errors"]["notes.0.body"][0]["code"], "required", "[{}] {}", env.backend, r.text);
+
+        // PATCH: the sent list replaces the notes; not sent, they stay.
+        let r = env.admin.patch(&format!("/api/posts/{post}"), json!({ "notes": ["Only this"] })).await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        assert_eq!(bodies(&r.body["notes"]), ["Only this"], "[{}]", env.backend);
+        let r = env.admin.patch(&format!("/api/posts/{post}"), json!({ "title": "Renamed" })).await;
+        assert!(r.body.get("notes").is_none(), "[{}] {}", env.backend, r.text);
+        let listed = env.client.get(&format!("/api/posts/{post}/notes")).await;
+        assert_eq!(bodies(&listed.body["data"]), ["Only this"], "[{}] {}", env.backend, listed.text);
+    })
+    .await;
+}

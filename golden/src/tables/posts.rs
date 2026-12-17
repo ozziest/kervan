@@ -6,13 +6,13 @@ use kervan::prelude::*;
 use kervan::rules::{integer, max, min, required};
 use kervan::schema::Relation;
 
-use crate::app::{Api, Policy, PolicyCtx, ScopeCtx};
+use crate::app::{Api, Nested, NestedInput, NestedRow, Policy, PolicyCtx, ScopeCtx};
 use crate::middlewares::{self, Admin};
 use crate::schema::posts::{BODY, CREATED_AT, DELETED_AT, ID, PUBLISHED, TABLE, TITLE, UPDATED_AT, USER_ID};
-use crate::schema::{post_tags, tags, users};
+use crate::schema::{notes, post_tags, tags, users};
 use crate::search::POSTS_INDEX;
 use crate::shared::{PAGINATE_DEFAULTS, admin_only, public_user, write};
-use crate::tables::{POST_TAGS, tags_of_post};
+use crate::tables::{POST_NOTES, POST_TAGS, tags_of_post};
 
 /// The fields a request may set. The author (`user_id`) is added where the body names it.
 const FIELDS: [Column; 3] = [TITLE, BODY, PUBLISHED];
@@ -72,16 +72,52 @@ pub async fn admins_only(ctx: PolicyCtx) -> PolicyResult {
 // docs:end posts_policy
 
 // docs:start posts_nested
-/// `POST /posts` with `"tags": [1, 2]`: one `post_tags` row per tag, written after the post, in
-/// the same transaction. Only keys of existing tags; a tag that does not exist is a 400 on `tags`
-/// and nothing is written. The response has the linked tags under `"tags"`.
-fn tags_on_create() -> Nested {
+/// `"tags": [1, 2]` on `POST /posts` and `PATCH /posts/{id}`: one `post_tags` row per tag,
+/// written after the post, in the same transaction. Only keys of existing tags; a tag that does
+/// not exist is a 400 on `tags` and nothing is written. On patch the sent list replaces the
+/// post's tags (not sent: they stay). The response has the linked tags under `"tags"`.
+fn tags_nested() -> Nested {
     Nested::through(POST_TAGS, View::raw(&tags::TABLE))
         .link()
         .pivot_timestamps([post_tags::CREATED_AT]) // NOT NULL in post_tags
+        .replace() // on patch: the sent tags become the post's tags
         .max_items(5) // the same limit as the link routes (`at_most_five`)
 }
 // docs:end posts_nested
+
+// docs:start posts_nested_notes
+/// `"notes": ["Check the dates", "Ask Ada"]` on `POST /posts` and `PATCH /posts/{id}`: plain
+/// texts, not objects. Each becomes a `notes` row of the post; the relation sets
+/// `target_type = 'posts'` and `target_id`. On patch the list replaces the post's notes.
+fn notes_nested() -> Nested {
+    Nested::has_many(POST_NOTES, View::new(&notes::TABLE).hide([notes::TARGET_TYPE]))
+        .input(notes_from_texts) // the body shape is ours: a list of strings
+        .validation(Rules::new().field(notes::BODY, [required(), max(500)]))
+        .before_each(tidy_note)
+        .replace()
+        .max_items(10)
+}
+
+/// The body value arrives as `Vec<String>` (anything else is a 400 on `notes`); each text is one
+/// row to create. The rows then get the rules above and the notes policy, like a client's.
+async fn notes_from_texts(mut ctx: NestedInput<Vec<String>>) -> HookResult<NestedInput<Vec<String>>> {
+    let rows = ctx
+        .body
+        .iter()
+        .map(|text| Record::new().with(notes::BODY, text.as_str()))
+        .collect();
+    ctx.create(rows);
+    Ok(ctx)
+}
+
+/// Runs for each note just before it is written: `ctx.row` already has `target_type` and
+/// `target_id`. A server-side value goes in here with a plain `set`.
+async fn tidy_note(mut ctx: NestedRow) -> HookResult<NestedRow> {
+    let body = ctx.row.require_str(notes::BODY)?.trim().to_string();
+    ctx.row.set(notes::BODY, body);
+    Ok(ctx)
+}
+// docs:end posts_nested_notes
 
 pub fn posts(api: &mut Api) {
     // docs:start posts_scope
@@ -106,7 +142,8 @@ pub fn posts(api: &mut Api) {
         .validation(validation().field(USER_ID, [required(), integer()]))
         .must_exist(AUTHOR)
         .timestamps(CREATED_AT, UPDATED_AT)
-        .nested(tags_on_create()) // {"tags": [1, 2]}: links existing tags in the same transaction
+        .nested(tags_nested()) // {"tags": [1, 2]}: links existing tags in the same transaction
+        .nested(notes_nested()) // {"notes": [".."]}: creates the post's notes
         .sync_search(&POSTS_INDEX); // after the commit, the new post is sent to the index
     // docs:end posts_insert
 
@@ -154,13 +191,17 @@ pub fn posts(api: &mut Api) {
         .validation(validation())
         .touch(UPDATED_AT)
         .sync_search(&POSTS_INDEX);
+    // docs:start posts_patch_nested
     posts
         .patch()
         .with(write)
         .fillable(FIELDS)
         .validation(validation())
         .touch(UPDATED_AT)
+        .nested(tags_nested()) // the same definitions as on insert; `.replace()` applies here
+        .nested(notes_nested())
         .sync_search(&POSTS_INDEX);
+    // docs:end posts_patch_nested
 
     // docs:start posts_delete
     // DELETE /posts/{id} keeps the row; DELETE /posts/{id}/force removes it. Admins only.

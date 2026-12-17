@@ -178,3 +178,26 @@ async fn a_new_post_links_its_tags_in_the_same_request() {
     })
     .await;
 }
+
+/// `PATCH /posts/{id}` with `"tags": [..]` (`tags_nested`, `.replace()`): the sent tags become
+/// the post's tags; a post without `tags` in the body keeps its own.
+#[tokio::test]
+async fn a_patch_replaces_the_tags_it_sends() {
+    each_backend(|env| async move {
+        let (live, _, tags) = seed(&env).await;
+        let path = format!("/api/posts/{live}");
+        let r = env
+            .admin
+            .patch(&path, json!({ "tags": [tags[0], tags[1]] }))
+            .await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        assert_eq!(names(&r.body["tags"]), ["rust", "sql"], "[{}]", env.backend);
+        let r = env.admin.patch(&path, json!({ "tags": [tags[2]] })).await;
+        assert_eq!(names(&r.body["tags"]), ["web"], "[{}] replaced", env.backend);
+        let r = env.admin.patch(&path, json!({ "title": "Renamed" })).await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        let shown = env.client.get(&format!("{path}?with=tags")).await;
+        assert_eq!(names(&shown.body["tags"]), ["web"], "[{}] kept: {}", env.backend, shown.text);
+    })
+    .await;
+}

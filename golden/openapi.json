@@ -1182,7 +1182,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/posts.nested_tags"
+                  "$ref": "#/components/schemas/posts.nested_tags_notes"
                 }
               }
             }
@@ -1230,7 +1230,7 @@
           }
         },
         "summary": "Create a posts item",
-        "description": "The table's policy decides who may create here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\n`created_at` and `updated_at` are set to the current time.\n\n`user_id`, when set, must be an existing `users.id` (400 otherwise).\n\n`tags` links existing `tags` rows (one `post_tags` row each) in the same transaction; any error leaves nothing written. The response has them under `tags`.",
+        "description": "The table's policy decides who may create here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\n`created_at` and `updated_at` are set to the current time.\n\n`user_id`, when set, must be an existing `users.id` (400 otherwise).\n\n`tags` links existing `tags` rows (one `post_tags` row each) in the same transaction; any error leaves nothing written. The response has them under `tags`.\n\n`notes` creates `notes` rows in the same transaction; any error leaves nothing written. The response has them under `notes`.",
         "security": [
           {
             "auth": []
@@ -2527,7 +2527,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/posts"
+                  "$ref": "#/components/schemas/posts.nested_tags_notes"
                 }
               }
             }
@@ -2593,7 +2593,7 @@
           }
         },
         "summary": "Patch a posts item",
-        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404).",
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404).\n\n`tags` links existing `tags` rows (one `post_tags` row each) in the same transaction; any error leaves nothing written. The response has them under `tags`.\n\n`tags` replaces the stored ones; not sent, they stay.\n\n`notes` creates `notes` rows in the same transaction; any error leaves nothing written. The response has them under `notes`.\n\n`notes` replaces the stored ones; not sent, they stay.",
         "security": [
           {
             "auth": []
@@ -7907,7 +7907,29 @@
         ],
         "additionalProperties": false
       },
-      "posts.nested_tags": {
+      "notes.without_target_type": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target_id",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "posts.nested_tags_notes": {
         "type": "object",
         "properties": {
           "id": {
@@ -7959,6 +7981,17 @@
               }
             ],
             "description": "Only when the body sends `tags`."
+          },
+          "notes": {
+            "allOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/notes.without_target_type"
+                }
+              }
+            ],
+            "description": "Only when the body sends `notes`."
           }
         },
         "required": [
@@ -8003,6 +8036,14 @@
             },
             "maxItems": 5,
             "description": "Keys of existing `tags` rows the client may see."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "description": "At most 10 rows."
           }
         },
         "required": [
@@ -8362,6 +8403,23 @@
           },
           "published": {
             "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "description": "Keys of existing `tags` rows the client may see."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "description": "At most 10 rows."
           }
         },
         "additionalProperties": false,

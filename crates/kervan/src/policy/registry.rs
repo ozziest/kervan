@@ -159,8 +159,21 @@ impl TablePolicy {
         item: Option<&Record>,
         form: &Record,
     ) -> PolicyResult {
-        let input =
-            Input { req: req.clone(), db: db.clone(), action, item: item.cloned(), form: form.clone(), record: true };
+        self.run_recording(req, db, action, item, form, true).await
+    }
+
+    /// `run`, recording the rule steps only when `record` (rules run for each related row record
+    /// the first row only, so the recorded steps stay equal to `--explain`).
+    pub(crate) async fn run_recording(
+        &self,
+        req: &Request,
+        db: &Db,
+        action: Action,
+        item: Option<&Record>,
+        form: &Record,
+        record: bool,
+    ) -> PolicyResult {
+        let input = Input { req: req.clone(), db: db.clone(), action, item: item.cloned(), form: form.clone(), record };
         (self.run)(input).await
     }
 
@@ -220,6 +233,28 @@ impl Policies {
         match self.get(table) {
             None => Ok(()),
             Some(policy) => policy.run(req, db, action, item, form).await,
+        }
+    }
+
+    /// `authorize` for one of several related rows: records its steps only when `record`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn authorize_row(
+        &self,
+        table: &str,
+        req: &Request,
+        db: &Db,
+        action: Action,
+        item: Option<&Record>,
+        form: &Record,
+        record: bool,
+    ) -> PolicyResult {
+        match self.get(table) {
+            None => Ok(()),
+            Some(policy) => {
+                policy
+                    .run_recording(req, db, action, item, form, record)
+                    .await
+            }
         }
     }
 

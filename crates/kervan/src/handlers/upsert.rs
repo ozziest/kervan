@@ -59,7 +59,14 @@ pub async fn upsert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Upsert<
         form::stamp(&mut form, &[created, updated]);
     }
 
-    let ctx = BeforeInsert { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, form };
+    let ctx = BeforeInsert {
+        req: ctx.req,
+        db: ctx.db,
+        state: ctx.state,
+        endpoint: ctx.endpoint,
+        form,
+        nested_input: Vec::new(),
+    };
     let ctx = cfg.before_upsert.run(ctx).await?;
 
     // Both run in `upsert_row`: the lookup first, then the write.

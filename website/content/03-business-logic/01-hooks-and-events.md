@@ -71,10 +71,11 @@ context also has `req`, `db`, `state` and `endpoint`.
 | list_all | `after_query` | `AllResult` | `conditions`, `result` |
 | show | `before_query` / `after_query` | `ShowQuery` / `ShowResult` | `query`, `conditions` / `conditions`, `item` |
 | update, patch, delete, force_delete | `before_query` / `after_query` | `ItemQuery` / `FoundItem` | `query` / `query`, `item` |
-| insert | `before_insert` / `after_insert` | `BeforeInsert` / `AfterInsert` | `form` / `form`, `item`, `nested(name)` |
+| insert | `before_insert` / `after_insert` | `BeforeInsert` / `AfterInsert` | `form`, `nested_rows(name)`, `nested_keys(name)` / `form`, `item`, `nested(name)` |
 | upsert | `before_upsert` / `after_upsert` | `BeforeInsert` / `AfterInsert` | `form` / `form`, `item` |
-| update | `before_update` / `after_update` | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
-| patch | `before_patch` / `after_patch` | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
+| update | `before_update` / `after_update` | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (+ `nested_rows(name)` / `nested(name)`, `removed(name)` with nested writes) |
+| patch | `before_patch` / `after_patch` | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (nested as update) |
+| a `.nested(..)` relation | `.input` / `.before_each` / `.before_write`, `.after_write`, `.before_remove` | `NestedInput` / `NestedRow` / `NestedRows` | `body`, `parent` / `index`, `parent`, `row` / `parent`, `rows`: see [nested writes](../02-core-concepts/12-nested-writes.md#server-values-and-row-hooks) |
 | delete, force_delete | `before_delete` / `after_delete` | `BeforeDelete` / `AfterDelete` | `item` |
 | bulk_insert | `before_insert` / `after_insert`, once per item | `BeforeInsert` / `AfterInsert` | as insert; `req.body()` is the item |
 | bulk_patch | `before_patch` / `after_patch`, once per row | `BeforeUpdate` / `AfterUpdate` | as patch; `item` is that row as stored |

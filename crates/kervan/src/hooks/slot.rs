@@ -32,6 +32,10 @@ impl<C> Clone for Slot<C> {
 }
 
 impl<C> Slot<C> {
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// True when a hook (not only events) runs here: hooks may change the context, events
     /// cannot.
     pub fn has_hooks(&self) -> bool {
@@ -42,6 +46,17 @@ impl<C> Slot<C> {
 }
 
 impl<C: 'static> Slot<C> {
+    /// Step labels, exactly as `run` records them.
+    pub fn step_names(&self) -> Vec<String> {
+        self.entries
+            .iter()
+            .map(|entry| match entry {
+                SlotEntry::Hook(h) => trace::hook_label(self.name, h.name()),
+                SlotEntry::Event(e) => trace::event_label(self.name, e.name()),
+            })
+            .collect()
+    }
+
     /// The documentation of every `DocumentedMiddleware` here, in order.
     pub(crate) fn documentation(&self) -> Vec<&crate::documentation::MiddlewareDocumentation> {
         self.entries
@@ -89,31 +104,26 @@ impl<C: Detach> Slot<C> {
         self.entries.extend(other.entries.iter().cloned());
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    /// Step labels, exactly as `run` records them.
-    pub fn step_names(&self) -> Vec<String> {
-        self.entries
-            .iter()
-            .map(|entry| match entry {
-                SlotEntry::Hook(h) => trace::hook_label(self.name, h.name()),
-                SlotEntry::Event(e) => trace::event_label(self.name, e.name()),
-            })
-            .collect()
-    }
-
     /// Runs entries in order. A hook's `Err` stops the chain: later hooks and events do not start.
-    pub async fn run(&self, mut ctx: C) -> HookResult<C> {
+    pub async fn run(&self, ctx: C) -> HookResult<C> {
+        self.run_recording(ctx, true).await
+    }
+
+    /// `run`, recording the steps only when `record` (a per-row slot records its first row only,
+    /// so the recorded steps stay equal to `--explain`).
+    pub(crate) async fn run_recording(&self, mut ctx: C, record: bool) -> HookResult<C> {
         for entry in &self.entries {
             match entry {
                 SlotEntry::Hook(hook) => {
-                    trace::step(trace::hook_label(self.name, hook.name()));
+                    if record {
+                        trace::step(trace::hook_label(self.name, hook.name()));
+                    }
                     ctx = hook.call(ctx).await?;
                 }
                 SlotEntry::Event(e) => {
-                    trace::step(trace::event_label(self.name, e.name()));
+                    if record {
+                        trace::step(trace::event_label(self.name, e.name()));
+                    }
                     event::spawn(Arc::clone(e), ctx.detach());
                 }
             }

@@ -116,6 +116,11 @@ covers the endpoint's own table only. A related table whose policy has no `creat
 nested through relation whose pivot table has a policy, stops the app at startup
 (`KERVAN-E109`). Linking an existing row asks no policy: nothing is written to its table.
 
+An update or patch with nested writes asks the same `create` rules for new related rows. When a
+mode removes stored rows (`.replace()`, `.sync()`), each removed has_many row runs its table's
+`delete` rules, and each row `.sync()` updates runs its `update` rules. A related table with a
+policy that lacks those rules stops the app at startup (`KERVAN-E109`).
+
 `--explain` lists each rule as `▸ authorize self_or_admin`.
 
 ## Asking before a click: `.can`

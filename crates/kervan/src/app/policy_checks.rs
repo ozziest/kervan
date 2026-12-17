@@ -165,9 +165,20 @@ pub(crate) fn routes<S>(routes: &mut [Route<S>], policies: &Policies) -> Vec<Bui
         if skip.is_none() {
             *slot = policies.clone();
         }
-        if let EndpointDef::Insert(insert) = &mut route.endpoint {
-            errors.extend(nested(&at, &insert.nested, policies));
-            insert.nested_policies = policies.clone();
+        match &mut route.endpoint {
+            EndpointDef::Insert(e) => {
+                errors.extend(nested(&at, &e.nested, policies, false));
+                e.nested_policies = policies.clone();
+            }
+            EndpointDef::Update(e) => {
+                errors.extend(nested(&at, &e.nested, policies, true));
+                e.nested_policies = policies.clone();
+            }
+            EndpointDef::Patch(e) => {
+                errors.extend(nested(&at, &e.nested, policies, true));
+                e.nested_policies = policies.clone();
+            }
+            _ => {}
         }
     }
 
@@ -193,11 +204,43 @@ pub(crate) fn routes<S>(routes: &mut [Route<S>], policies: &Policies) -> Vec<Bui
 
 /// A nested relation writes rows of other tables: their policies run (E109 when one has no rule
 /// to ask). A through relation writes pivot rows, which no policy can guard yet.
-fn nested(at: &str, list: &[crate::endpoints::Nested], policies: &Policies) -> Vec<BuildError> {
+fn nested<S>(at: &str, list: &[crate::endpoints::Nested<S>], policies: &Policies, change: bool) -> Vec<BuildError> {
+    use crate::endpoints::nested::Change;
     let mut errors = Vec::new();
     for nested in list {
         let here = format!("{at} · nested {}", nested.name());
-        if nested.create.is_some() {
+        // On update: `.replace()` / `.sync()` remove has_many rows (delete rule), `.sync()`
+        // updates them (update rule).
+        if change && nested.relation.pivot.is_none() && nested.kind != crate::schema::RelationKind::HasOne {
+            let table = nested.view.table.name;
+            let mut needs = Vec::new();
+            if matches!(nested.change, Some(Change::Replace | Change::Sync)) {
+                needs.push(crate::policy::Action::Delete);
+            }
+            if nested.change == Some(Change::Sync) {
+                needs.push(crate::policy::Action::Update);
+            }
+            if let Some(policy) = policies.get(table) {
+                for action in needs.into_iter().filter(|a| policy.names.of(*a).is_empty()) {
+                    errors.push(BuildError::new(
+                        "KERVAN-E109",
+                        here.clone(),
+                        format!(
+                            "`{}` .{}() {}s rows of `{table}`, whose policy has no {} rule",
+                            nested.name(),
+                            nested.change.map_or("", Change::name),
+                            action.as_str(),
+                            action.as_str()
+                        ),
+                        format!(
+                            "add `.{}(f)` to that policy (`Policy::allow` lets everyone through).",
+                            action.as_str()
+                        ),
+                    ));
+                }
+            }
+        }
+        if nested.creates() {
             let table = nested.view.table.name;
             if let Some(policy) = policies.get(table)
                 && policy.names.of(crate::policy::Action::Create).is_empty()

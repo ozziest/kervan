@@ -51,7 +51,8 @@ Anything that cannot be undone, such as a mail, a payment or a call to another s
 - The [bulk endpoints](../02-core-concepts/11-bulk-operations.md) (`bulk_insert`, `bulk_patch`,
   `bulk_delete`, `bulk_force_delete`), `attach` and `sync` are always one transaction, without `.transaction()`: all
   their rows are written, or none.
-- So is an insert with [nested writes](../02-core-concepts/12-nested-writes.md): the row and its
-  related rows are written together, or not at all.
+- So is an insert, update or patch with [nested writes](../02-core-concepts/12-nested-writes.md)
+  (and a `put_nested` route): the row and its related rows are written, or removed, together, or
+  not at all. An error in a row hook (`before_each`, `before_remove`, …) rolls back everything.
 - On MySQL, writes that read the row back after writing it, such as an insert, always use a short
   transaction of their own when the endpoint has none.

@@ -84,9 +84,9 @@ whether the row was created. Nested resources follow the segments you declared w
 
 ## Nested writes
 
-An insert with [nested writes](../02-core-concepts/12-nested-writes.md) takes the relation keys in
+An insert, update or patch with [nested writes](../02-core-concepts/12-nested-writes.md) takes the relation keys in
 the same body, and the row it returns has them. Both are in the generated types: the body key is
-typed by the `.create([..])` columns (or the key type, for links), and the result key is optional,
+typed by the `.create([..])` columns (the key type, for links; the hook's type, for `.input`), and the result key is optional,
 because it is there only when the body sent it.
 
 ```ts golden=client/example.ts#client_nested

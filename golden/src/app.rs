@@ -48,6 +48,14 @@ pub type BeforeDelete = kervan::BeforeDelete<AppState>;
 pub type AfterDelete = kervan::AfterDelete<AppState>;
 pub type BeforeLink = kervan::BeforeLink<AppState>;
 pub type AfterLink = kervan::AfterLink<AppState>;
+// docs:start nested_aliases
+/// `.nested(..)`: the relation, and the contexts of its hooks (`.input`, `.before_each`,
+/// `.before_write`, `.after_write`, `.before_remove`).
+pub type Nested = kervan::Nested<AppState>;
+pub type NestedInput<T> = kervan::NestedInput<AppState, T>;
+pub type NestedRow = kervan::NestedRow<AppState>;
+pub type NestedRows = kervan::NestedRows<AppState>;
+// docs:end nested_aliases
 pub type AuthCtx = kervan::auth::AuthCtx<AppState>;
 pub type TokenMail = kervan::auth::TokenMail<AppState>;
 pub type ScopeCtx = kervan::scope::ScopeCtx<AppState>;

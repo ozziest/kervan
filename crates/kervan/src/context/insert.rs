@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::EndpointInfo;
+use super::sent::{self, NestedPayload};
 use crate::db::Db;
 use crate::hooks::Detach;
 use crate::http::Request;
@@ -14,6 +15,9 @@ pub struct BeforeInsert<S> {
     pub endpoint: EndpointInfo,
     /// The values that will be inserted. Keys must be columns of the table.
     pub form: Record,
+    /// What the body sent for each `.nested(..)` relation, parsed and validated (read with
+    /// `ctx.nested_rows(..)` / `ctx.nested_keys(..)`).
+    pub(crate) nested_input: Vec<(&'static str, NestedPayload)>,
 }
 
 /// `after_insert`: the row is written (inside the transaction, if any).
@@ -37,6 +41,7 @@ impl<S: Send + Sync + 'static> Detach for BeforeInsert<S> {
             state: Arc::clone(&self.state),
             endpoint: self.endpoint,
             form: self.form.clone(),
+            nested_input: self.nested_input.clone(),
         }
     }
 }
@@ -58,7 +63,45 @@ impl<S: Send + Sync + 'static> Detach for AfterInsert<S> {
 impl<S> BeforeInsert<S> {
     /// For unit tests of hooks: no HTTP, and `db` connects only if a query runs.
     pub fn test(state: S, endpoint: EndpointInfo, form: Record) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, form }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            form,
+            nested_input: Vec::new(),
+        }
+    }
+
+    /// The rows the body sent to create for a `.nested(..)` relation, validated, with only the
+    /// client's columns (Kervan's own values and `before_each` come later). Empty when the body
+    /// did not send the relation, or when it links.
+    pub fn nested_rows(&self, name: &str) -> &[Record] {
+        sent::rows(&self.nested_input, name)
+    }
+
+    /// The same rows, to change before they are written. Rows added here skip the related
+    /// table's policy and rules: they are the server's, not the client's.
+    pub fn nested_rows_mut(&mut self, name: &str) -> Option<&mut Vec<Record>> {
+        sent::rows_mut(&mut self.nested_input, name)
+    }
+
+    /// The keys the body sent to link for a `.nested(..)` relation (every one is a row the client
+    /// may see; duplicates removed). Empty when the body did not send it, or when it creates.
+    pub fn nested_keys(&self, name: &str) -> &[serde_json::Value] {
+        sent::keys(&self.nested_input, name)
+    }
+
+    /// For unit tests: what `nested_rows(name)` returns.
+    pub fn with_nested_rows(mut self, name: &'static str, rows: Vec<Record>) -> Self {
+        self.nested_input.push((name, NestedPayload::Create(rows)));
+        self
+    }
+
+    /// For unit tests: what `nested_keys(name)` returns.
+    pub fn with_nested_keys(mut self, name: &'static str, keys: Vec<serde_json::Value>) -> Self {
+        self.nested_input.push((name, NestedPayload::Link(keys)));
+        self
     }
 
     pub(crate) fn into_after(self, item: Record, nested: Vec<(&'static str, Vec<Record>)>) -> AfterInsert<S> {
@@ -92,11 +135,7 @@ impl<S> AfterInsert<S> {
     /// row of a `has_one`, the created rows of a `has_many`, the linked rows of a `through`.
     /// Empty when the body did not send the relation.
     pub fn nested(&self, name: &str) -> &[Record] {
-        self.nested
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map(|(_, rows)| rows.as_slice())
-            .unwrap_or(&[])
+        sent::written(&self.nested, name)
     }
 
     /// For unit tests: the rows `ctx.nested(name)` returns.

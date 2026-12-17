@@ -55,7 +55,7 @@ custom rule's own key.
 
 | Status | Code | When | Params |
 |---|---|---|---|
-| 400 | `validation` | rules, column types, `reject_unknown` (`not_allowed`), `must_exist` (`reference`); [nested writes](../02-core-concepts/12-nested-writes.md) add `object`, `array`, `max.items`, `prohibited` and `reference`, under paths such as `author.email` and `comments.1.body` | `errors`, or `items` on a bulk write |
+| 400 | `validation` | rules, column types, `reject_unknown` (`not_allowed`), `must_exist` (`reference`); [nested writes](../02-core-concepts/12-nested-writes.md) add `object`, `array`, `max.items`, `prohibited`, `input` and `reference`, under paths such as `author.email` and `comments.1.body` | `errors`, or `items` on a bulk write |
 | 400 | `body.not_json` | the body is not valid JSON | |
 | 400 | `body.not_object` | the JSON body is not an object | |
 | 400 | `body.not_utf8` | a form body or text part is not UTF-8 | |
@@ -224,7 +224,7 @@ the place it comes from and what to change. Nothing is served until the list is 
 | `KERVAN-E106` | `.version(..)` without `api.etag_secret(..)`, or a secret under 32 bytes |
 | `KERVAN-E107` | a bulk endpoint without `.max_items(n)` or `.unlimited("why")`, with both, with `n` outside 1 to 10 000, or with an empty reason |
 | `KERVAN-E108` | `bulk_patch`, `bulk_delete` or `bulk_force_delete` on a resource with `.require_if_match()`: they write many rows without an `If-Match` for each |
-| `KERVAN-E109` | a write endpoint on a table whose policy has no rule for its action, or an `upsert` or link endpoint on a table with a policy, without `.skip_policy("why")`; a [nested write](../02-core-concepts/12-nested-writes.md) that creates rows of a table whose policy has no `create` rule, or links over a pivot table with a policy |
+| `KERVAN-E109` | a write endpoint on a table whose policy has no rule for its action, or an `upsert` or link endpoint on a table with a policy, without `.skip_policy("why")`; a [nested write](../02-core-concepts/12-nested-writes.md) that creates rows of a table whose policy has no `create` rule, or links over a pivot table with a policy; on update, `.replace()` / `.sync()` on a table whose policy has no `delete` rule, or `.sync()` without an `update` rule |
 | `KERVAN-E110` | `Policy::write_column` with a column of another table |
 | `KERVAN-E111` | `Policy::write_column` on a column that no endpoint of the table has in its `fillable` |
 | `KERVAN-E112` | the actor: two `api.actor(..)` calls, a policy that needs an actor with no `api.actor(..)`, or a policy whose actor type is not the loader's |
@@ -232,6 +232,10 @@ the place it comes from and what to change. Nothing is served until the list is 
 | `KERVAN-E114` | `.can(..)` on a table without a policy, or with an action the policy has no rule for |
 | `KERVAN-E115` | `.filter(..)` or `.require_filter()` on `bulk_patch` / `bulk_delete`, which take ids |
 | `KERVAN-E116` | `patch_where` / `delete_where` that a request without `q` would run on every row: add `.require_filter()` with a `.filter(..)`, or a `.where_eq(..)` |
+| `KERVAN-E117` | `.nested(..)`: `.pivot(..)` not on a through or with another table; `.key` / `.position` on a wrong column; `.position` on has_one; `.key`, `.position` or row hooks on a through without `.pivot(..)` or on a has_one that only links; `.before_remove` on a through without `.pivot(..)` |
+| `KERVAN-E118` | `insert().key(..)` on a fillable or ruled primary key, or one of a type it cannot fill (uuid and text only) |
+| `KERVAN-E119` | `.nested(..)` on update or patch: a has_many or through without `.replace()`, `.append()` or `.sync()`, or a mode on has_one |
+| `KERVAN-E120` | `.sync()` on a through relation |
 | `KERVAN-E121` | `.nested(..)`: a relation that does not start at the endpoint's table, a constructor that does not match the relation's kind, a view of another table, a name that is also a fillable column, a relation written twice, or a mode the kind does not have |
 | `KERVAN-E122` | `.nested(..)` has_many or through without `.max_items(n)`, or with `n` outside 1 to 1000; `.max_items` on has_one |
 | `KERVAN-E124` | `.nested(..)`: the has_many foreign key or a fixed column of the relation (`.where_eq(..)`) in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or is a link or fixed column), or on a relation without one |

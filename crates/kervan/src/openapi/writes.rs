@@ -32,7 +32,7 @@ pub(crate) fn insert<S>(op: &mut Op<'_>, components: &mut Components, errors: &E
         }
     }
     references(op, &mut notes, &e.references);
-    let (extra, row) = super::nested::document(op, components, &e.nested, row);
+    let (extra, row) = super::nested::document(op, components, &e.nested, false, row);
     write_with(op, components, errors, &e.form, true, notes, extra);
     op.respond("201", json_body("The created item.", row));
 }
@@ -66,7 +66,8 @@ pub(crate) fn upsert<S>(op: &mut Op<'_>, components: &mut Components, errors: &E
 
 pub(crate) fn update<S>(op: &mut Op<'_>, components: &mut Components, errors: &Errors, e: &Update<S>, row: Value) {
     op.line("Writes only the sent fillable fields. The rules check the sent fields.");
-    let item = ItemForm { form: &e.form, touch: e.touch, relations: &e.references, list_required: true };
+    let item =
+        ItemForm { form: &e.form, touch: e.touch, relations: &e.references, list_required: true, nested: &e.nested };
     item_write(op, components, errors, &item, row);
 }
 
@@ -75,7 +76,8 @@ pub(crate) fn patch<S>(op: &mut Op<'_>, components: &mut Components, errors: &Er
         "Writes only the sent fillable fields. The rules check the stored item with the sent fields on top, so \
          `required` fields need not be sent again.",
     );
-    let item = ItemForm { form: &e.form, touch: e.touch, relations: &e.references, list_required: false };
+    let item =
+        ItemForm { form: &e.form, touch: e.touch, relations: &e.references, list_required: false, nested: &e.nested };
     item_write(op, components, errors, &item, row);
 }
 
@@ -148,14 +150,15 @@ pub(crate) fn link<S>(op: &mut Op<'_>, components: &mut Components, errors: &Err
 }
 
 /// What update and patch share.
-struct ItemForm<'a> {
+struct ItemForm<'a, S> {
     form: &'a Form,
     touch: Option<Column>,
     relations: &'a [Relation],
     list_required: bool,
+    nested: &'a [crate::endpoints::Nested<S>],
 }
 
-fn item_write(op: &mut Op<'_>, components: &mut Components, errors: &Errors, item: &ItemForm<'_>, row: Value) {
+fn item_write<S>(op: &mut Op<'_>, components: &mut Components, errors: &Errors, item: &ItemForm<'_, S>, row: Value) {
     let mut notes = Vec::new();
     if let Some(column) = item.touch {
         op.line(format!("`{}` is set to the current time.", column.name));
@@ -163,7 +166,8 @@ fn item_write(op: &mut Op<'_>, components: &mut Components, errors: &Errors, ite
     }
     references(op, &mut notes, item.relations);
     soft_deleted_is_missing(op);
-    write(op, components, errors, item.form, item.list_required, notes);
+    let (extra, row) = super::nested::document(op, components, item.nested, true, row);
+    write_with(op, components, errors, item.form, item.list_required, notes, extra);
     op.respond("200", json_body("The updated item.", row));
     op.not_found(errors);
 }

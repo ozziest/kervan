@@ -120,7 +120,16 @@ impl<S> FoundItem<S> {
 
 impl<S> AfterUpdate<S> {
     pub fn test(state: S, endpoint: EndpointInfo, item: Record, form: Record) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, item, form }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            item,
+            form,
+            nested: Vec::new(),
+            removed: Vec::new(),
+        }
     }
 }
 

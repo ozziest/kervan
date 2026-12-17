@@ -1,4 +1,4 @@
-use super::{Endpoint, EndpointCommon, WriteEndpoint, WriteParts};
+use super::{Endpoint, EndpointCommon, Nested, WriteEndpoint, WriteParts};
 use crate::context::{AfterUpdate, BeforeUpdate, FoundItem, ItemQuery};
 use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
@@ -18,6 +18,10 @@ pub struct Patch<S> {
     pub(crate) after_query: Slot<FoundItem<S>>,
     pub(crate) before_patch: Slot<BeforeUpdate<S>>,
     pub(crate) after_patch: Slot<AfterUpdate<S>>,
+    /// `.nested(..)`, in order.
+    pub(crate) nested: Vec<Nested<S>>,
+    /// Every table's policy, set by `Api::build()` (see `Insert::nested_policies`).
+    pub(crate) nested_policies: crate::policy::Policies,
 }
 
 /// Starts a patch endpoint.
@@ -31,6 +35,8 @@ pub(crate) fn patch<S: Send + Sync + 'static>() -> Patch<S> {
         after_query: Slot::new("after_query"),
         before_patch: Slot::new("before_patch"),
         after_patch: Slot::new("after_patch"),
+        nested: Vec::new(),
+        nested_policies: crate::policy::Policies::default(),
     }
 }
 
@@ -45,6 +51,15 @@ impl<S: Send + Sync + 'static> Patch<S> {
     /// Sets the column to the current time before `before_patch`.
     pub fn touch(&mut self, column: Column) -> &mut Self {
         self.touch = Some(column);
+        self
+    }
+
+    /// Writes a relation in the same request (appends), like `insert().nested(..)`. A has_many
+    /// or through relation says what happens to the stored rows: `.replace()`, `.append()` or
+    /// (has_many) `.sync()`. A relation the body does not send is left as it is. The endpoint then
+    /// always runs in one transaction.
+    pub fn nested(&mut self, nested: Nested<S>) -> &mut Self {
+        self.nested.push(nested);
         self
     }
 

@@ -31,7 +31,7 @@ three of them. The files link to each other where features meet; follow those li
 | validation rules, `must_exist`, error languages | [llm/forms.md](llm/forms.md) |
 | pages, `fields`, `sort`, `?q=` filters, `trashed`, `?with=` includes, cursor pages | [llm/queries.md](llm/queries.md) |
 | `has_one`, `has_many`, `through`, shared tables (`where_eq`), pivot tables, `attach` / `detach` / `sync` | [llm/relations.md](llm/relations.md) |
-| a body that writes related rows too: `insert().nested(..)` | [llm/nested-writes.md](llm/nested-writes.md) (and [llm/relations.md](llm/relations.md)) |
+| a body that writes related rows too: `.nested(..)` on insert / update / patch, `put_nested`, server keys, row hooks, `.input` | [llm/nested-writes.md](llm/nested-writes.md) (and [llm/relations.md](llm/relations.md)) |
 | sign-in, sessions, tokens, JWT, API keys, `auth::required` | [llm/auth.md](llm/auth.md) |
 | who sees which rows (`api.scope`), who is asking (`api.actor`), who may write what (`api.policy`) | [llm/access.md](llm/access.md) |
 | `bulk_insert` / `bulk_patch` / `bulk_delete`, `patch_where` / `delete_where` | [llm/bulk.md](llm/bulk.md) |
@@ -222,9 +222,8 @@ These are planned but not built:
 
 - **Search:** a durable sync queue (an outbox), and engines other than OpenSearch built in (implement `SearchEngine` yourself).
 
-- **Nested writes:** on `update` / `patch` (`replace`, `upsert`, `sync` modes), deeper than one
-  level, and `.input::<T>()` for typed body keys that are not columns. Only `insert().nested(..)`
-  exists ([llm/nested-writes.md](llm/nested-writes.md)).
+- **Nested writes:** deeper than one level (`post → comments → attachments`), and running a
+  nested write from a custom handler ([llm/nested-writes.md](llm/nested-writes.md)).
 
 - **Auth:** OAuth / social sign-in (sign in with another provider), two-factor codes, passkeys.
   Sign-in with a password, sessions, tokens, JWT and API keys are built in ([llm/auth.md](llm/auth.md)).

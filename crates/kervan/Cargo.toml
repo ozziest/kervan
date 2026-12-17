@@ -25,7 +25,7 @@ tokio.workspace = true
 tower.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-uuid.workspace = true
+uuid = { workspace = true, features = ["v7"] }
 # Cache keys: a keyed hash, so a store never holds cookies, tokens or addresses in clear.
 blake3 = "1"
 getrandom = "0.3"
@@ -42,6 +42,8 @@ opentelemetry = { version = "0.33", optional = true, default-features = false, f
 opentelemetry_sdk = { version = "0.33", optional = true, default-features = false, features = ["trace", "metrics"] }
 opentelemetry-otlp = { version = "0.33", optional = true, default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace", "metrics"] }
 tracing-opentelemetry = { version = "0.34", optional = true, default-features = false }
+serde = { version = "1", features = ["derive"] }
+schemars = "1"
 
 [features]
 # `RedisStore`: a cache and rate limit store shared by every server process.

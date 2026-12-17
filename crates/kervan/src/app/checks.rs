@@ -57,6 +57,9 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
             form(at, table, &e.form, &mut errors);
             references(at, table, &e.references, &mut errors);
             super::nested_checks::nested(at, table, &e.form, &e.nested, &mut errors);
+            if let Some(key) = e.key {
+                super::nested_checks::endpoint_key(at, table, &e.form, key, &mut errors);
+            }
             if let Some((created, updated)) = e.timestamps {
                 timestamp_column(at, table, "timestamps", created, &mut errors);
                 timestamp_column(at, table, "timestamps", updated, &mut errors);
@@ -98,6 +101,8 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
         EndpointDef::Update(e) => {
             form(at, table, &e.form, &mut errors);
             references(at, table, &e.references, &mut errors);
+            super::nested_checks::nested(at, table, &e.form, &e.nested, &mut errors);
+            super::nested_checks::change_modes(at, &e.nested, &mut errors);
             if let Some(column) = e.touch {
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
@@ -105,6 +110,8 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
         EndpointDef::Patch(e) => {
             form(at, table, &e.form, &mut errors);
             references(at, table, &e.references, &mut errors);
+            super::nested_checks::nested(at, table, &e.form, &e.nested, &mut errors);
+            super::nested_checks::change_modes(at, &e.nested, &mut errors);
             if let Some(column) = e.touch {
                 timestamp_column(at, table, "touch", column, &mut errors);
             }

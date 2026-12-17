@@ -58,7 +58,7 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 
 | Endpoint | Slot | Context | Fields besides `req`, `db`, `state`, `endpoint` |
 |---|---|---|---|
-| insert | before_insert | `BeforeInsert` | `form: Record` |
+| insert | before_insert | `BeforeInsert` | `form: Record`; with `.nested(..)`: `ctx.nested_rows(name)` → `&[Record]`, `nested_rows_mut(name)`, `nested_keys(name)`, the related rows / keys about to be written |
 | insert | after_insert | `AfterInsert` | `form`, `item: Record`; `ctx.nested("name")` → `&[Record]`, the rows a `.nested(..)` relation wrote ([nested-writes.md](nested-writes.md)) |
 | upsert | before_upsert / after_upsert | `BeforeInsert` / `AfterInsert` | as insert |
 | bulk_insert | before_insert / after_insert, once per item | `BeforeInsert` / `AfterInsert` | as insert; `req.body()` is the item |
@@ -72,9 +72,10 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | show | after_query | `ShowResult` | `conditions`, `item` |
 | update, patch, delete, force_delete | before_query | `ItemQuery` | `query` |
 | update, patch, delete, force_delete | after_query | `FoundItem` | `query`, `item` |
-| update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
-| patch | before_patch / after_patch | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (only the sent fields) |
+| update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form`; with `.nested(..)`: before: `ctx.nested_rows(name)`, `nested_rows_mut`, `nested_keys`; after: `ctx.nested(name)`, `ctx.removed(name)` ([nested-writes.md](nested-writes.md)) |
+| patch | before_patch / after_patch | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (only the sent fields); nested as update |
 | delete, force_delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
+| a `.nested(..)` relation | `.input` / `.before_each` / `.before_write`, `.after_write`, `.before_remove` | `NestedInput<S, T>` / `NestedRow<S>` / `NestedRows<S>` | input: `action`, `name`, `body: T`, `parent`, `ctx.create(rows)`, `ctx.link(keys)`; row: `action`, `name`, `index`, `parent`, `row`; rows: `action`, `name`, `parent`, `rows` ([nested-writes.md](nested-writes.md)) |
 | attach, detach, sync | before_link | `BeforeLink` | `parent: Value`, `linked: Vec<Value>` (now), `attach`, `detach` (the change), `values` (pivot columns of new links: `ctx.set(column, value)`) |
 | attach, detach, sync | after_link | `AfterLink` | `parent`, `attached`, `detached` |
 | paginate, list_all, show (an `Include`) | `Include::before_query` (hook only, "Related rows" in [queries.md](queries.md)) | `IncludeQuery` | only `req`, `db`, `include: &'static str`, `query` (no `state`, no `endpoint`) |

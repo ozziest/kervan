@@ -81,8 +81,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Search(e) => e.common.transaction,
             EndpointDef::ListAll(e) => e.common.transaction,
             EndpointDef::Show(e) => e.common.transaction,
-            EndpointDef::Update(e) => e.common.transaction,
-            EndpointDef::Patch(e) => e.common.transaction,
+            EndpointDef::Update(e) => e.common.transaction || !e.nested.is_empty(),
+            EndpointDef::Patch(e) => e.common.transaction || !e.nested.is_empty(),
             EndpointDef::Delete(e) => e.common.transaction,
             EndpointDef::ForceDelete(e) => e.common.transaction,
             EndpointDef::Link(e) => e.common.transaction,
@@ -91,6 +91,14 @@ impl<S> EndpointDef<S> {
     }
 
     /// Gives the endpoint its resource's parents (called by `Api::build()`).
+    /// A path segment after `/{id}` that replaces the kind's own (`Resource::put_nested`).
+    pub(crate) fn path_suffix(&self) -> Option<&'static str> {
+        match self {
+            EndpointDef::Update(e) => e.suffix,
+            _ => None,
+        }
+    }
+
     pub(crate) fn set_parents(&mut self, parents: &[crate::parents::Parent]) {
         let target = match self {
             EndpointDef::Insert(e) => &mut e.common.parents,

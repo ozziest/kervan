@@ -10,14 +10,14 @@ use kervan::rules::{email, required};
 use kervan::testing::TestClient;
 use serde_json::json;
 
-fn author() -> Nested {
+fn author() -> Nested<()> {
     Nested::has_one(POST_AUTHOR, View::new(&users::TABLE).hide([users::CREATED_AT, users::UPDATED_AT]))
         .create([users::NAME, users::EMAIL])
         .or_link()
         .validation(Rules::new().field(users::EMAIL, [required(), email()]))
 }
 
-fn comments_nested() -> Nested {
+fn comments_nested() -> Nested<()> {
     Nested::has_many(POST_COMMENTS, View::raw(&comments::TABLE))
         .create([comments::BODY])
         .validation(Rules::new().field(comments::BODY, [required()]))

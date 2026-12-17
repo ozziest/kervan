@@ -40,6 +40,8 @@ fn parts<S>(cfg: &Patch<S>) -> ItemWrite<'_, S> {
         after_query: &cfg.after_query,
         before_write: &cfg.before_patch,
         after_write: &cfg.after_patch,
+        nested: &cfg.nested,
+        nested_policies: &cfg.nested_policies,
         rules_on: RulesOn::ItemAndForm,
     }
 }

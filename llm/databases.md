@@ -45,4 +45,4 @@ kervan = { version = "..", features = ["mysql"] }       # kervan-cli: `cargo ins
 rolls back, including `ApiError`, `Halt::internal`, DB errors and panics. Without a transaction,
 each statement is final on its own: a hook that fails after the INSERT does **not** undo it. When
 a hook must be able to undo a write, use `.transaction()`. The bulk endpoints ([bulk.md](bulk.md)), `attach`
-and `sync`, and an insert with `.nested(..)` ([nested-writes.md](nested-writes.md)) are always one transaction.
+and `sync`, and an insert, update or patch with `.nested(..)` ([nested-writes.md](nested-writes.md)) are always one transaction.

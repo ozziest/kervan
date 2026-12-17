@@ -8,7 +8,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 
 | Situation | Status and code |
 |---|---|
-| validation, type or reference error | `400 validation` (field codes: the rule, `type.*`, `not_allowed`, `reference`; nested writes add `object`, `array`, `max.items`, `prohibited` under paths like `author.email`, `comments.3.body`, [nested-writes.md](nested-writes.md)) |
+| validation, type or reference error | `400 validation` (field codes: the rule, `type.*`, `not_allowed`, `reference`; nested writes add `object`, `array`, `max.items`, `prohibited`, `input` under paths like `author.email`, `comments.3.body`, [nested-writes.md](nested-writes.md)) |
 | bad id (item or parent) | `400 param.unacceptable` (`param`) |
 | query parameter not opened | `400 query.not_enabled` (`param`) |
 | bad `per_page` / page | `400 page.per_page` (`min`, `max`) / `400 page.too_far` |
@@ -107,7 +107,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E106 | `.version(..)` without `api.etag_secret(..)`, or a secret under 32 bytes |
 | KERVAN-E107 | a bulk endpoint without `.max_items(n)` or `.unlimited("why")`, with both, with `n` outside 1 to 10 000, or an empty reason |
 | KERVAN-E108 | `bulk_patch`, `bulk_delete` or `bulk_force_delete` on a resource with `.require_if_match()` |
-| KERVAN-E109 | a write endpoint on a table whose policy has no rule for its action, or an `upsert`/link endpoint on a table with a policy, without `.skip_policy("why")` ("Policies" in [access.md](access.md)); a `.nested(..)` that creates rows of a table whose policy has no `create` rule, or links over a pivot table that has a policy ([nested-writes.md](nested-writes.md)) |
+| KERVAN-E109 | a write endpoint on a table whose policy has no rule for its action, or an `upsert`/link endpoint on a table with a policy, without `.skip_policy("why")` ("Policies" in [access.md](access.md)); a `.nested(..)` that creates rows of a table whose policy has no `create` rule, or links over a pivot table that has a policy; on update / patch, `.replace()` / `.sync()` on a table whose policy has no `delete` rule, or `.sync()` without an `update` rule ([nested-writes.md](nested-writes.md)) |
 | KERVAN-E110 | `Policy::write_column` with a column of another table |
 | KERVAN-E111 | `Policy::write_column` on a column no endpoint of the table has in its `fillable` |
 | KERVAN-E112 | actor: two `api.actor(..)` calls, a policy whose actor type has no `api.actor(..)`, or a type different from the loader's ("The actor" in [access.md](access.md)) |
@@ -115,6 +115,10 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E114 | `.can(..)` on a table without a policy, or with an action the policy has no rule for |
 | KERVAN-E115 | `.filter(..)` / `.require_filter()` on `bulk_patch` or `bulk_delete` (they take ids) |
 | KERVAN-E116 | `patch_where` / `delete_where` without `.require_filter()` + `.filter(..)` and without `.where_eq(..)`: a request without `q` would reach every row |
+| KERVAN-E117 | `.nested(..)` server values and row hooks: `.pivot(..)` not on a through or with another table; `.key` / `.position` on a wrong column (not the key, not an integer, in `.create`, a link or fixed column); `.position` on has_one; `.key`, `.position` or row hooks on a through without `.pivot(..)` or on a has_one that only links; `before_remove` on a through without `.pivot(..)` ([nested-writes.md](nested-writes.md)) |
+| KERVAN-E118 | `insert().key(..)` on a fillable or ruled primary key, or a key type it cannot fill (uuid / text only) |
+| KERVAN-E119 | `.nested(..)` on update / patch: a has_many or through without `.replace()`, `.append()` or `.sync()`, or a mode on has_one |
+| KERVAN-E120 | `.sync()` on a through relation (it updates rows by key: has_many that creates only) |
 | KERVAN-E121 | `.nested(..)`: a relation that does not start at the endpoint's table, a constructor of another kind, a view of another table, a name that is also a fillable column, a relation twice, or a mode the kind lacks (has_many only `.create`, through only `.link`, has_one needs one) |
 | KERVAN-E122 | `.nested(..)` has_many / through without `.max_items(n)` or with `n` outside 1 to 1000; `.max_items` on has_one |
 | KERVAN-E124 | `.nested(..)`: the has_many foreign key or a fixed column of the relation in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or a link or fixed column), or on a relation without a pivot |

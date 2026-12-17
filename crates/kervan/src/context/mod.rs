@@ -21,6 +21,9 @@
 //! | delete | before_delete | `BeforeDelete` | `item` |
 //! | delete | after_delete | `AfterDelete` | `item` |
 //! | attach, detach, sync | before_link | `BeforeLink` | `parent`, `linked`, `attach`, `detach`, `values` |
+//! | insert `.nested(..)` | input | `NestedInput<S, T>` | `name`, `body: T`, `parent` |
+//! | insert `.nested(..)` | before_each | `NestedRow` | `name`, `index`, `parent`, `row` |
+//! | insert `.nested(..)` | before_write, after_write | `NestedRows` | `name`, `parent`, `rows` |
 //! | attach, detach, sync | after_link | `AfterLink` | `parent`, `attached`, `detached` |
 //!
 //! `after_commit_event` receives the endpoint's last context: `AfterInsert`, `PageResult`, `CursorResult`, `AllResult`,
@@ -32,7 +35,9 @@ mod insert;
 mod item;
 mod link;
 mod list;
+mod nested;
 mod request;
+mod sent;
 mod show;
 mod testing;
 mod update;
@@ -43,6 +48,8 @@ pub use insert::{AfterInsert, BeforeInsert};
 pub use item::{FoundItem, ItemQuery};
 pub use link::{AfterLink, BeforeLink};
 pub use list::{AllResult, CursorResult, ListQuery, PageResult};
+pub use nested::{NestedInput, NestedRow, NestedRows};
 pub use request::{RequestCtx, ResourceCtx};
+pub(crate) use sent::NestedPayload;
 pub use show::{ShowQuery, ShowResult};
 pub use update::{AfterUpdate, BeforeUpdate};

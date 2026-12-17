@@ -120,7 +120,10 @@ impl<S: Send + Sync + 'static> Assembly<S> {
                     (route.method.clone(), format!("{base}{rest}"))
                 }
                 _ => {
-                    let shape = shape_of(kind);
+                    let mut shape = shape_of(kind);
+                    if let Some(suffix) = endpoint.path_suffix() {
+                        shape.suffix = Some(suffix);
+                    }
                     (shape.method.clone(), shape.path(&base, id_param))
                 }
             };
@@ -173,8 +176,14 @@ impl<S: Send + Sync + 'static> Assembly<S> {
                 filters.soft_deletes = self.soft_deletes.clone();
             }
         }
-        if let EndpointDef::Insert(insert) = endpoint {
-            for nested in &mut insert.nested {
+        let nested_list = match endpoint {
+            EndpointDef::Insert(e) => Some(&mut e.nested),
+            EndpointDef::Update(e) => Some(&mut e.nested),
+            EndpointDef::Patch(e) => Some(&mut e.nested),
+            _ => None,
+        };
+        if let Some(list) = nested_list {
+            for nested in list.iter_mut() {
                 let table = nested.view.table;
                 self.errors.extend(checks::view(
                     &format!("{at} · nested {}", nested.name()),

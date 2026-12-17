@@ -110,7 +110,7 @@ impl TestDb {
     }
 }
 
-async fn sqlite() -> TestDb {
+pub async fn sqlite() -> TestDb {
     let dir = tempfile::tempdir().expect("temp dir");
     let url = format!("sqlite://{}", dir.path().join("test.db").display());
     let db = Database::connect(&url).await.expect("sqlite connect");

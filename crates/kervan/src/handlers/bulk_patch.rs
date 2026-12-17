@@ -120,6 +120,7 @@ pub(crate) async fn patch_rows<S: Send + Sync + 'static>(
             endpoint: ctx.endpoint,
             item: row,
             form: form.clone(),
+            nested_input: Vec::new(),
         };
         let before = cfg.before_patch.run(before).await?;
         step("action.update");

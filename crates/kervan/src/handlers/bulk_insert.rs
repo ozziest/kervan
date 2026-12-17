@@ -54,7 +54,14 @@ pub async fn bulk_insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bu
 
     let mut finals = Vec::with_capacity(ready.len());
     for (req, form) in ready {
-        let before = BeforeInsert { req, db: ctx.db.clone(), state: ctx.state.clone(), endpoint: ctx.endpoint, form };
+        let before = BeforeInsert {
+            req,
+            db: ctx.db.clone(),
+            state: ctx.state.clone(),
+            endpoint: ctx.endpoint,
+            form,
+            nested_input: Vec::new(),
+        };
         let before = cfg.before_insert.run(before).await?;
         step("action.insert");
         let item = before.db.insert_row(table, &before.form).await?;

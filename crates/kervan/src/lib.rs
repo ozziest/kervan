@@ -72,15 +72,15 @@ pub use app::{Api, AppConfig, BuiltApp, Resource};
 pub use cache::{Cache, CacheStore, MemoryStore};
 pub use context::{
     AfterDelete, AfterInsert, AfterLink, AfterUpdate, AllResult, BeforeDelete, BeforeInsert, BeforeLink, BeforeUpdate,
-    CursorResult, EndpointInfo, EndpointKind, FoundItem, ItemQuery, ListQuery, PageResult, RequestCtx, ResourceCtx,
-    ShowQuery, ShowResult,
+    CursorResult, EndpointInfo, EndpointKind, FoundItem, ItemQuery, ListQuery, NestedInput, NestedRow, NestedRows,
+    PageResult, RequestCtx, ResourceCtx, ShowQuery, ShowResult,
 };
 pub use db::{Database, Db};
 pub use endpoints::ChangingEndpoint;
 pub use endpoints::{
     BulkDelete, BulkEndpoint, BulkInsert, BulkPatch, CursorPaginate, Delete, Endpoint, FilteredEndpoint, ForceDelete,
-    Insert, Link, LinkAction, ListAll, Paginate, Patch, ReadEndpoint, ScopedEndpoint, Search, Show, Update,
-    WriteEndpoint,
+    Insert, Key, Link, LinkAction, ListAll, Nested, Paginate, Patch, ReadEndpoint, ScopedEndpoint, Search, Show,
+    Update, WriteEndpoint,
 };
 pub use error::{ApiError, BuildError, BuildErrors, Error, Halt, HookResult, TaskResult};
 pub use http::{ClientIp, ClientIpSource};

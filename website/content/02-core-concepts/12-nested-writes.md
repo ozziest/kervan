@@ -1,12 +1,12 @@
 +++
 title = "Nested writes"
-description = "Create a row and its related rows in one request: a new author, the comments, the tag links. One transaction, each table's own rules."
+description = "Write a row and its related rows in one request, on create and on update: server keys, positions, row hooks, your own body shape. One transaction, each table's own rules."
 +++
 
 A client creates a post and, in the same form, picks its tags, adds two comments and types a new
 author. Without nested writes that is four or five requests, and the third one can fail after
-the first two were written. With `.nested(..)` on the insert endpoint it is one request and one
-transaction: every row is written, or none is.
+the first two were written. With `.nested(..)` on the insert, update or patch endpoint it is one
+request and one transaction: every row is written, or none is.
 
 ```json
 POST /api/posts
@@ -21,9 +21,21 @@ POST /api/posts
 Nothing is guessed. A relation is written only when the endpoint names it with `.nested(..)`,
 only in the modes you name, and a new related row takes only the columns you list.
 
+Real tables rarely take rows as the client sends them: a uuid key the server makes, a
+`sort_order`, a tenant column from the signed-in user, a body shaped for the screen rather than
+for the table. Every step has a place for your own code: [server values and row
+hooks](#server-values-and-row-hooks), [your own body shape](#your-own-body-shape-input), and the
+endpoint's own hooks see the related rows before they are written.
+
+`Nested` is generic over your app state (its hooks get `ctx.state`). Give it a short name once,
+next to your `AppState`:
+
+```rust golden=src/app.rs#nested_aliases
+```
+
 ## Linking tags when a post is created
 
-The golden project lets `POST /posts` link existing tags:
+The golden project lets `POST /posts` (and `PATCH /posts/{id}`, below) link existing tags:
 
 ```rust golden=src/tables/posts.rs#posts_nested
 ```
@@ -101,6 +113,113 @@ More settings:
 - `.reject_unknown()` does not refuse the relation names: they are part of the body.
 - Only JSON bodies can nest. A form or multipart body sends the row's own fields only.
 
+## Server values and row hooks
+
+Each written row (for through: each pivot row, see `.pivot`) goes through these steps, all
+optional, in this order:
+
+| Method | What it does |
+|---|---|
+| `.key(Key::uuid_v7())` | makes the row's primary key, for keys the database does not generate. The key column may not be in `.create([..])`. |
+| `.position(column)` | sets an integer column to the row's place in the body list: 0, 1, 2 … (a `sort_order`). Not on has_one. |
+| `.before_each(hook)` | runs for each row just before it is written. `ctx.row` already has the client's columns, the parent link, fixed columns, timestamps, key and position. |
+| `.before_write(hook)` | runs once with all the relation's rows (`ctx.rows`): change, reorder, add or drop rows. |
+| `.after_write(hook)` | runs once the rows are written, with the rows as stored. |
+| `.pivot(&TABLE)` | through only: write the pivot rows one by one, so `.key`, `.position` and the hooks apply to them (a pivot with its own `id` or `institution_id`). |
+
+A server value is a plain assignment in a named function. A task's checklist, for example: uuid
+keys, a `sort_order`, and the tenant column `org` from the signed-in user (`api.actor(..)`):
+
+```rust
+fn checklist() -> Nested {
+    Nested::has_many(ITEMS, View::raw(&items::TABLE))
+        .create([items::LABEL])
+        .key(Key::uuid_v7())
+        .position(items::SORT_ORDER)
+        .before_each(stamp_item)
+        .replace()
+        .max_items(50)
+}
+
+async fn stamp_item(mut ctx: NestedRow) -> HookResult<NestedRow> {
+    let user = ctx.req.require_actor::<User>()?;
+    ctx.row.set(items::ORG, user.org.clone());
+    Ok(ctx)
+}
+```
+
+`{"checklist": [{"label": "Keys"}, {"label": "Meter"}]}` writes two rows with new uuids,
+`sort_order` 0 and 1, the task's id in `task_id`, and the user's `org`.
+
+`NestedRow` has `req`, `db`, `state`, `action` (`Create` or `Update`), `name`, `index` (the place
+in the list), `parent` (the parent row, with its key) and `row`. `NestedRows` has `rows` instead
+of `index` and `row`. To refuse one row, return `Err(ctx.field_error(column, code, text))`: the
+client gets a `400 validation` on `checklist.3.label`. Any `Err` rolls the whole request back.
+
+The parent's own key can be made the same way: `posts.insert().key(Key::uuid_v7())`.
+
+## Your own body shape: `.input`
+
+When the client sends something that is not a list of rows, `.input(hook)` reads it. The golden
+posts take their notes as plain texts, `"notes": ["Check the dates", "Ask Ada"]`:
+
+```rust golden=src/tables/posts.rs#posts_nested_notes
+```
+
+Kervan turns the body value into the hook's type first. That is any `serde` type that also
+derives `schemars::JsonSchema`, such as `Vec<String>` or your own struct; the OpenAPI document
+shows its schema. A value that does not fit is a `400 validation` with code `input` on `notes`.
+The hook then gives the rows to create with `ctx.create(rows)`, or the keys to link with
+`ctx.link(keys)`. It may also set the parent's columns with `ctx.parent.set(..)`, for an object
+like `{"department_ids": [..], "employees_only": true}`. Everything else still runs on what it
+gives: the rules, the column types, the policies, the link check and the row hooks.
+
+## Updating: replace, append, sync
+
+The same `.nested(..)` goes on `update()` and `patch()`. A relation the body does not send is
+left alone. A relation it sends must say what happens to the rows already there:
+
+```rust golden=src/tables/posts.rs#posts_patch_nested
+```
+
+| Mode | has_many | through |
+|---|---|---|
+| `.replace()` | the stored rows are removed (deleted, or soft-deleted when the table has soft delete), the sent ones created | the old links are removed, the sent ones written |
+| `.append()` | the sent rows are added; the stored ones stay | the sent links are added; ones already there are skipped |
+| `.sync()` | a sent row with its key (`{"id": 7, "label": "…"}`) updates that row; one without a key is created; a stored row the list leaves out is removed | not available |
+
+`.sync()` keeps the keys of the rows that stay, so other tables pointing at them stay valid. A
+key that is not a row of this parent is a `reference` error on `checklist.0.id`. A has_one on update
+creates or links a row and sets the foreign key, as on insert; it takes no mode. Modes are
+ignored on insert, so one definition serves both.
+
+Before rows are removed, `.before_remove(hook)` gets them in `ctx.rows`. Clean up what points at
+them, refuse with an `Err`, or keep a row by taking it out of `ctx.rows`.
+
+A removed has_many row runs its table's `delete` policy rules, and a row `.sync()` updates runs
+the `update` rules. A related table with a policy needs those rules (`KERVAN-E109` at startup).
+
+### One relation on its own route
+
+`resource.put_nested(nested)` adds `PUT /{path}/{id}/<body key>`, which writes only that relation:
+
+```rust
+fn residents() -> Nested {
+    Nested::through(RESIDENTS, View::raw(&people::TABLE)).link().max_items(20)
+}
+
+tasks.put_nested(residents().replace()); // PUT /api/tasks/{id}/residents  {"residents": [1, 2]}
+```
+
+It is the update flow with no fillable columns: the row is found (row scope, soft delete,
+If-Match), then the relation is written with its mode, policies and hooks. It returns the
+endpoint, so you can add hooks and middleware.
+
+### A different body key
+
+`.body_key("resident_ids")` reads the relation from another body key. The response key stays the
+relation's name.
+
 ## Validation: every error at once
 
 The row's rules and each related row's rules run before anything is written, and the errors
@@ -124,7 +243,8 @@ come back together, each under its full path:
 | `max.items` | the list has more than `.max_items(n)` items |
 | `not_allowed` | a key not in `.create([..])`, or a parent link column |
 | `prohibited` | both the relation and its foreign key were sent |
-| `reference` | a key to link is not a row the client may see |
+| `reference` | a key to link is not a row the client may see; on `.sync()`, a key that is not a row of this parent |
+| `input` | the value does not fit the `.input` hook's type |
 | rules and `type.*` | as on any [validation](../03-business-logic/02-validation.md) |
 
 The keys to link are checked only when every field is valid, so a broken body costs no query.
@@ -147,11 +267,25 @@ At startup:
 - a through relation whose pivot table has a policy is `KERVAN-E109` too: nested links do not
   run policies yet. Write those links with a [link endpoint](01-resources-and-endpoints.md#links-over-a-pivot-table).
 
-## Hooks and the response
+## The endpoint's hooks and the response
 
-Only the endpoint's own hooks run; Kervan has no table hooks. `before_insert` sees the row's
-form; a has_one foreign key is not in it yet. `after_insert` runs when every related row is
-written, inside the transaction, and reads them with `ctx.nested(name)`:
+Besides the row hooks above, the endpoint's own hooks see the related rows. `before_insert`,
+`before_update` and `before_patch` get the row's form (a has_one foreign key is not in it yet)
+and the related input, which they may change before it is written:
+
+```rust
+async fn drop_empty(mut ctx: BeforeInsert) -> HookResult<BeforeInsert> {
+    if let Some(rows) = ctx.nested_rows_mut("checklist") {
+        rows.retain(|row| row.opt_str(items::LABEL).ok().flatten().is_some_and(|label| !label.is_empty()));
+    }
+    let _linked = ctx.nested_keys("residents").len(); // the keys about to be linked
+    Ok(ctx)
+}
+```
+
+`ctx.nested_rows(name)` reads the rows to create. `after_insert`, `after_update` and
+`after_patch` run when every related row is written, inside the transaction, and read them with
+`ctx.nested(name)`; on update, `ctx.removed(name)` gives the rows a mode removed:
 
 ```rust
 async fn notify(ctx: AfterInsert) -> HookResult<AfterInsert> {
@@ -169,14 +303,14 @@ not send has no key.
 
 ## Transactions
 
-An insert with `.nested(..)` always runs in one [transaction](../03-business-logic/06-transactions.md),
-without `.transaction()`. A failed related row, a refused policy, an error in `after_insert`: the
-whole request is rolled back.
+An insert, update or patch with `.nested(..)` always runs in one
+[transaction](../03-business-logic/06-transactions.md), without `.transaction()`. A failed related
+row, a refused policy, an error in any hook: the whole request is rolled back.
 
 ## OpenAPI and the JS client
 
 The [OpenAPI document](../05-api-and-clients/01-openapi-and-docs-ui.md) has the relation keys in
-the body (with the `.create([..])` fields, their rules and `maxItems`) and in the response, so
+the body (with the `.create([..])` fields or the `.input` type, their rules, `maxItems`, and on update the mode) and in the response, so
 the [generated client types](../05-api-and-clients/05-js-client.md#nested-writes) have them:
 
 ```ts golden=client/example.ts#client_nested
@@ -189,7 +323,11 @@ the [generated client types](../05-api-and-clients/05-js-client.md#nested-writes
 | `KERVAN-E121` | the relation does not start at the endpoint's table; `Nested::has_one` with a has_many relation (or the like); the view is of another table; the relation's name is also a fillable column; a relation written twice; a mode the kind does not have (has_many only creates, through only links, has_one needs one of the two) |
 | `KERVAN-E122` | has_many or through without `.max_items(n)`, or `n` outside 1 to 1000; `.max_items` on has_one |
 | `KERVAN-E124` | the has_many foreign key or a fixed column of the relation in `.create([..])`; `.pivot_timestamps(..)` with a column that is not a timestamp of the pivot table (or is a link or fixed column), or on a relation without a pivot table |
-| `KERVAN-E109` | a related table whose policy has no `create` rule; a pivot table with a policy |
+| `KERVAN-E117` | `.pivot(..)` not on a through, or with another table; `.key` / `.position` on a wrong column (not the key, not an integer, in `.create`, a link or fixed column); `.position` on has_one; `.key`, `.position` or row hooks on a through without `.pivot(..)`, or on a has_one that only links; `.before_remove` on a through without `.pivot(..)` |
+| `KERVAN-E118` | `insert().key(..)` on a key the client may send (fillable or with rules), or of a type it cannot fill (only uuid and text keys) |
+| `KERVAN-E119` | on update or patch, a has_many or through without `.replace()`, `.append()` or `.sync()`; a mode on has_one |
+| `KERVAN-E120` | `.sync()` on a through relation |
+| `KERVAN-E109` | a related table whose policy has no `create` rule; a pivot table with a policy; on update, `.replace()` / `.sync()` without a `delete` rule, `.sync()` without an `update` rule |
 
 `.create([..])` and `.validation(..)` also get the checks every form gets, against the related
 table (`KERVAN-E010`, `KERVAN-E004`, `KERVAN-E011`).
@@ -217,13 +355,15 @@ POST /api/posts  posts · insert → kervan::handlers::insert
 ```
 
 `nested.check` is listed when a relation can link, and `nested.<name>` runs only for the
-relations the body sent.
+relations the body sent. An `.input` adds `nested.<name>.input` before the policies. A relation's
+hooks follow its `nested.<name>` line (on update first `before_remove` and the delete policy,
+then `before_each`, `before_write`, `after_write`). A per-row hook is listed once, though it runs
+for every row.
 
 ## Not yet
 
-- Nested writes on `update` and `patch` (replace the list, update by id, sync links).
 - More than one level (`post → comments → attachments`).
-- Typed body keys that are not columns (`.input::<T>()`).
+- Running a nested write from a custom handler.
 
 Until then, use the related table's own resource, a [link endpoint](01-resources-and-endpoints.md#links-over-a-pivot-table)
-or a hook.
+or an `.after_write` hook.

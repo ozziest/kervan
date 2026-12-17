@@ -4,6 +4,7 @@
 use axum::http::StatusCode;
 
 use super::insert::{references_detail, validate_detail};
+use super::nested;
 use super::shared::{
     Deleted, Outcome, Step, base_detail, check_parents, fillable_detail, find, item_query, parents_steps, parse_id,
     pk_value, precondition_steps, present, scope_query, slot_steps, step, view_steps, with_etag,
@@ -37,6 +38,8 @@ pub(crate) struct ItemWrite<'a, S> {
     pub after_query: &'a Slot<FoundItem<S>>,
     pub before_write: &'a Slot<BeforeUpdate<S>>,
     pub after_write: &'a Slot<AfterUpdate<S>>,
+    pub nested: &'a [crate::endpoints::Nested<S>],
+    pub nested_policies: &'a crate::policy::Policies,
     pub rules_on: RulesOn,
 }
 
@@ -69,17 +72,41 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: Item
     let ctx = cfg.after_query.run(ctx.into_found(item)).await?;
 
     step("form.fillable");
-    let mut form = form::pick(&ctx.req, cfg.form)?;
+    let nested_keys: Vec<&str> = cfg.nested.iter().map(|n| n.key_in_body()).collect();
+    let mut form = form::pick_with(&ctx.req, cfg.form, &nested_keys)?;
 
     cfg.common
         .policies
         .authorize(table.name, &ctx.req, &ctx.db, Action::Update, Some(&ctx.item), &form)
         .await?;
 
+    let mut errors = Vec::new();
+    let run = nested::Run {
+        req: &ctx.req,
+        db: &ctx.db,
+        state: &ctx.state,
+        endpoint: ctx.endpoint,
+        action: Action::Update,
+        policies: cfg.nested_policies,
+    };
+    let mut entries = nested::parse(&run, cfg.nested, &mut form, &mut errors).await?;
+    if !entries.is_empty() {
+        nested::authorize(&entries, Action::Update, cfg.nested_policies, &ctx.req, &ctx.db).await?;
+    }
+
     step("form.validate");
-    match cfg.rules_on {
-        RulesOn::Form => form::validate(table, cfg.form.rules(), &form, &ctx.req)?,
-        RulesOn::ItemAndForm => form::validate_on(table, cfg.form.rules(), &ctx.item.merged(&form), &form, &ctx.req)?,
+    let found = match cfg.rules_on {
+        RulesOn::Form => form::field_errors(table, cfg.form.rules(), &form, &form, &ctx.req),
+        RulesOn::ItemAndForm => form::field_errors(table, cfg.form.rules(), &ctx.item.merged(&form), &form, &ctx.req),
+    };
+    errors.splice(0..0, found);
+    nested::validate(&entries, &ctx.req, &mut errors);
+    if errors.is_empty() && cfg.nested.iter().any(|n| n.link) {
+        step("nested.check");
+        nested::check(&mut entries, &cfg.common.row_scopes, &ctx.req, &ctx.db, &mut errors).await?;
+    }
+    if !errors.is_empty() {
+        return Err(crate::error::ApiError::validation(errors).into());
     }
 
     if !cfg.references.is_empty() {
@@ -92,7 +119,24 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: Item
         form::stamp(&mut form, &[column]);
     }
 
-    let ctx = cfg.before_write.run(ctx.into_before_update(form)).await?;
+    let mut before = ctx.into_before_update(form);
+    before.nested_input = nested::lend(&mut entries);
+    let mut ctx = cfg.before_write.run(before).await?;
+    nested::take_back(&mut entries, std::mem::take(&mut ctx.nested_input));
+
+    let mut written = Vec::new();
+    let mut removed = Vec::new();
+    let run = nested::Run {
+        req: &ctx.req,
+        db: &ctx.db,
+        state: &ctx.state,
+        endpoint: ctx.endpoint,
+        action: Action::Update,
+        policies: cfg.nested_policies,
+    };
+    let mut form = ctx.form.clone();
+    nested::write_before(&run, &entries, &mut form, &mut written).await?;
+    ctx.form = form;
 
     step("action.update");
     let pk = pk_value(table, &ctx.item)?;
@@ -108,9 +152,23 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: Item
         None => super::shared::not_found_on(table.name).into(),
     })?;
 
-    let ctx = cfg.after_write.run(ctx.into_after(updated)).await?;
+    let run = nested::Run {
+        req: &ctx.req,
+        db: &ctx.db,
+        state: &ctx.state,
+        endpoint: ctx.endpoint,
+        action: Action::Update,
+        policies: cfg.nested_policies,
+    };
+    nested::write_after(&run, &entries, &updated, &mut written, &mut removed).await?;
 
-    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
+    let mut after = ctx.into_after(updated);
+    after.nested = written;
+    after.removed = removed;
+    let ctx = cfg.after_write.run(after).await?;
+
+    let mut body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
+    nested::present(cfg.nested, &ctx.nested, &ctx.req, &mut body)?;
     let written: Vec<_> = ctx
         .item
         .get_named(table.primary_key.name)
@@ -135,6 +193,10 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
     steps.extend(slot_steps(cfg.after_query));
     steps.push(Step::new("form.fillable", fillable_detail(cfg.form)));
     steps.extend(cfg.common.policies.steps(info.table.name, Action::Update));
+    steps.extend(nested::input_steps(cfg.nested));
+    for n in cfg.nested.iter().filter(|n| n.creates()) {
+        steps.extend(cfg.nested_policies.steps(n.view.table.name, Action::Create));
+    }
     let validate = validate_detail(cfg.form.rules());
     steps.push(Step::new(
         "form.validate",
@@ -143,6 +205,9 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
             RulesOn::ItemAndForm => format!("{validate} · rules see item + form"),
         },
     ));
+    if cfg.nested.iter().any(|n| n.link) {
+        steps.push(Step::new("nested.check", "keys to link are rows the client may see → 400"));
+    }
     if !cfg.references.is_empty() {
         steps.push(Step::new("form.references", references_detail(cfg.references)));
     }
@@ -150,6 +215,13 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
         steps.push(Step::new("form.touch", column.name));
     }
     steps.extend(slot_steps(cfg.before_write));
+    for n in cfg
+        .nested
+        .iter()
+        .filter(|n| n.kind == crate::schema::RelationKind::HasOne)
+    {
+        steps.extend(nested::write_steps(n, Action::Update, cfg.nested_policies));
+    }
     steps.push(Step::new(
         "action.update",
         match info.version {
@@ -160,6 +232,13 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
             None => "UPDATE .. WHERE pk RETURNING *".to_string(),
         },
     ));
+    for n in cfg
+        .nested
+        .iter()
+        .filter(|n| n.kind != crate::schema::RelationKind::HasOne)
+    {
+        steps.extend(nested::write_steps(n, Action::Update, cfg.nested_policies));
+    }
     steps.extend(slot_steps(cfg.after_write));
     steps.extend(view_steps(&cfg.common.presenter));
     steps

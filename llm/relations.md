@@ -39,7 +39,7 @@ endpoint line names it:
 | nested routes: `Parent::from_relation(relation, segment).param(..)` | yes | yes | yes (the `.through(..)` resource) | "Nested resources" in [resources.md](resources.md), "Many-to-many" in this file |
 | link writes: `.through(relation)` with `attach` / `detach` / `sync` | no | no | yes | "Many-to-many" in this file |
 | `.must_exist(relation)` on insert, update, patch | yes | no (`KERVAN-E023`) | no (`KERVAN-E023`) | "must_exist" in [forms.md](forms.md) |
-| nested writes: `insert().nested(Nested::..)` | create and/or link | create | link | [nested-writes.md](nested-writes.md) |
+| nested writes: `insert()` / `update()` / `patch().nested(Nested::..)`, `put_nested` | create and/or link | create (+ `.replace` / `.append` / `.sync` on update) | link (+ `.replace` / `.append`) | [nested-writes.md](nested-writes.md) |
 
 A `has_many` include, from `golden/src/tables/users.rs` (`GET /users/{id}?with=posts` → the user
 with `"posts": [..]`, newest 10):
@@ -62,9 +62,9 @@ users
 - A `has_many` include brings at most `n` rows per parent and does not mark a cut list. For all
   of a user's posts, publish a nested resource ("Nested resources" in [resources.md](resources.md)): `GET /users/{user_id}/posts`, paginated.
 - Writing child rows goes through the child table's own resource (top-level, or nested with
-  `.under(..)` so the URL sets the foreign key), or, on the parent's **insert** only, through
-  `.nested(Nested::has_many(..))` ([nested-writes.md](nested-writes.md)). A parent's update or patch does not write its
-  `has_many` rows.
+  `.under(..)` so the URL sets the foreign key), or through the parent's insert, update or patch
+  with `.nested(Nested::has_many(..))` ([nested-writes.md](nested-writes.md)); on update / patch it names a mode
+  (`.replace()`, `.append()`, `.sync()`).
 - An include or `must_exist` names a relation that starts at the resource's table; another
   table's relation is `KERVAN-E020` (include) or `KERVAN-E010` (`must_exist`).
 

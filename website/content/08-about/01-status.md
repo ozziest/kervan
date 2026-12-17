@@ -22,7 +22,8 @@ Kervan is an early MVP. Read this page before you build anything real on it.
   search and [bulk insert, patch, delete and force delete](../02-core-concepts/11-bulk-operations.md) (all or
   none), nested under a parent with `.under(..)`, and custom routes.
 - **Queries:** filters, sorting, field selection and includes, each opened per endpoint.
-- **Writes:** fillable fields, validation, timestamps, reference checks, transactions.
+- **Writes:** fillable fields, validation, timestamps, reference checks, transactions, [nested writes](../02-core-concepts/12-nested-writes.md) on insert, update and patch
+  (server keys, positions, row hooks, your own body shape; one level deep).
 - **Business logic:** hooks before and after each step, events after the commit.
 - **Auth:** password sign-in, sessions in a cookie, bearer tokens, JWT, refresh tokens with reuse
   detection, password reset, email verification, API keys.

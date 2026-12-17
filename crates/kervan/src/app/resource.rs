@@ -1,8 +1,8 @@
 use crate::context::RequestCtx;
 use crate::endpoints::{
     BulkDelete, BulkInsert, BulkPatch, CursorPaginate, Delete, EndpointDef, ForceDelete, Insert, Link, LinkAction,
-    ListAll, Paginate, Patch, Search, Show, Update, Upsert, bulk_delete, bulk_insert, bulk_patch, cursor_paginate,
-    delete, force_delete, insert, link, list_all, paginate, patch, search, show, update, upsert,
+    ListAll, Nested, Paginate, Patch, Search, Show, Update, Upsert, bulk_delete, bulk_insert, bulk_patch,
+    cursor_paginate, delete, force_delete, insert, link, list_all, paginate, patch, search, show, update, upsert,
 };
 use crate::hooks::{Hook, Slot};
 use crate::parents::Parent;
@@ -261,6 +261,22 @@ impl<S: Send + Sync + 'static> Resource<S> {
     /// `PUT /{path}/{id}` → `200` + the updated row.
     pub fn update(&mut self) -> &mut Update<S> {
         push_endpoint!(self, Update, update())
+    }
+
+    /// `PUT /{path}/{id}/<body key>` `{"<body key>": ..}` → `200` + the row and the relation:
+    /// one relation of the row, written on its own route (`PUT /tasks/{id}/residents`). The same
+    /// flow as `update()` with no fillable columns: the item is found (scope, soft delete,
+    /// If-Match), then the relation is written as `.nested(..)` writes it on an update, with its
+    /// mode, policies and hooks. The returned endpoint takes hooks and middleware like any other.
+    ///
+    /// ```ignore
+    /// tasks.put_nested(residents().replace()); // PUT /tasks/{id}/residents {"residents": [1, 2]}
+    /// ```
+    pub fn put_nested(&mut self, nested: Nested<S>) -> &mut Update<S> {
+        let endpoint = push_endpoint!(self, Update, update());
+        endpoint.suffix = Some(nested.key_in_body());
+        endpoint.nested.push(nested);
+        endpoint
     }
 
     /// `PATCH /{path}/{id}` → `200` + the updated row.

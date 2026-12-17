@@ -36,7 +36,7 @@ the column to `'posts'`. You write the value once, in the relation, and Kervan n
 | `?q={"notes.body":..}` related filter | the `EXISTS` (or, for has_one, the `LEFT JOIN .. ON`) holds the condition |
 | nested route made with `Parent::from_relation(..)` | reads filter on it, insert sets it |
 | a pivot with `.pivot_where_eq(..)` | the pivot join holds it; attach and sync write it, detach removes only these rows |
-| `insert().nested(..)` | new related rows (and pivot rows) get the value; a linked row must match it |
+| `.nested(..)` (insert, update, patch) | new related rows (and pivot rows) get the value; a linked row must match it |
 | `Scope::fixed(RELATION)` | the condition as a row scope, for `where_in_select` |
 
 ## A nested route on a shared table
