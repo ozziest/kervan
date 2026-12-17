@@ -158,7 +158,7 @@ fn render_fixed(
     }
 }
 
-/// Theme assets and `LLM.md`.
+/// Theme assets, `LLM.md` and its topic files (`llm/`, linked from `LLM.md` as `llm/<file>.md`).
 fn add_static(paths: &Paths, output: &mut Output, errors: &mut BuildErrors) {
     if let Err(e) = output.add_dir(&paths.theme.join("assets"), "assets", paths) {
         errors.push(e);
@@ -166,5 +166,10 @@ fn add_static(paths: &Paths, output: &mut Output, errors: &mut BuildErrors) {
     match std::fs::read(&paths.llm_md) {
         Ok(bytes) => output.add("LLM.md", bytes),
         Err(e) => errors.push(BuildError::new(paths.display(&paths.llm_md), format!("cannot read LLM.md: {e}"))),
+    }
+    if paths.llm_dir.is_dir()
+        && let Err(e) = output.add_dir(&paths.llm_dir, "llm", paths)
+    {
+        errors.push(e);
     }
 }

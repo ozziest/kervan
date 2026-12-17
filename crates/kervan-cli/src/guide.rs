@@ -1,6 +1,7 @@
-//! The project's copy of `LLM.md`, the guide for coding agents. Each `kervan` crate ships the guide
-//! of its version; the right copy is the one inside the `kervan` crate the project builds with,
-//! which `cargo metadata` names (from crates.io, git or a local path alike).
+//! The guide for coding agents (`LLM.md` and `llm/`). Each `kervan` crate ships the guide of its
+//! version; the right one is inside the `kervan` crate the project builds with, which
+//! `cargo metadata` names (from crates.io, git or a local path alike). The project's own `LLM.md`
+//! is only a pointer to it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -10,11 +11,11 @@ use kervan::serde_json::Value;
 /// The `kervan` crate a project builds with.
 #[derive(Debug, PartialEq)]
 pub struct Located {
-    /// The project's root (its workspace root): where its `LLM.md` lives.
+    /// The project's root (its workspace root): where its pointer `LLM.md` lives.
     pub root: PathBuf,
     /// The version of `kervan` in `Cargo.lock`.
     pub version: String,
-    /// The folder of that `kervan` crate, which holds its `LLM.md`.
+    /// The folder of that `kervan` crate, which holds its guide (`LLM.md`, `llm/`).
     pub crate_dir: PathBuf,
 }
 
@@ -69,34 +70,40 @@ pub fn from_metadata(metadata: &Value) -> Result<Located, String> {
     }
 }
 
-/// Copies the guide of the `kervan` crate in use to `<root>/LLM.md`. Returns what it did.
+/// `kervan llm`: the folder of the guide that matches `Cargo.lock`, and the pointer `LLM.md` in
+/// the project's root, written when there is none or when the file there is an old full copy of
+/// the guide. A file there that is neither (the project's own notes) is left alone.
 pub fn update(located: &Located) -> Result<String, String> {
-    let source = located.crate_dir.join("LLM.md");
-    let text = std::fs::read_to_string(&source).map_err(|_| {
-        format!(
+    if !located.crate_dir.join("LLM.md").is_file() {
+        return Err(format!(
             "kervan {} has no LLM.md in its crate (only later versions ship it); raise the kervan version in Cargo.toml",
             located.version
-        )
-    })?;
-    let target = located.root.join("LLM.md");
-    let before = std::fs::read_to_string(&target).ok();
-    if before.as_deref() == Some(text.as_str()) {
-        return Ok(format!("LLM.md is already the guide of Kervan {}", located.version));
+        ));
     }
-    std::fs::write(&target, &text).map_err(|e| format!("cannot write {}: {e}", target.display()))?;
-    let from = before.as_deref().map(|old| {
-        kervan::guide::version_of(old)
-            .unwrap_or("an older version")
-            .to_string()
-    });
-    Ok(match from {
-        Some(from) => format!("LLM.md updated: Kervan {from} → {}", located.version),
-        None => format!("LLM.md written: the guide of Kervan {}", located.version),
-    })
+    let mut out = format!(
+        "The guide of Kervan {}: {}\nRead LLM.md there first; it says which file of llm/ covers each feature.",
+        located.version,
+        located.crate_dir.display()
+    );
+    let target = located.root.join("LLM.md");
+    let note = match std::fs::read_to_string(&target).ok() {
+        None => Some("LLM.md written: a pointer to the guide of the kervan version in use".to_string()),
+        Some(old) if kervan::guide::is_copy(&old) => Some(format!(
+            "LLM.md replaced: it was a copy of the guide of Kervan {}; it is now a pointer to the guide of the kervan version in use",
+            kervan::guide::version_of(&old).unwrap_or("another version")
+        )),
+        Some(_) => None,
+    };
+    if let Some(note) = note {
+        std::fs::write(&target, kervan::guide::POINTER)
+            .map_err(|e| format!("cannot write {}: {e}", target.display()))?;
+        out = format!("{note}\n{out}");
+    }
+    Ok(out)
 }
 
-/// The warning `kervan schema check` prints when the project's `LLM.md` is not the guide of the
-/// `kervan` crate it builds with. `None` when it is, without a copy, or outside a Cargo project.
+/// The warning `kervan schema check` prints when the project's `LLM.md` is an old full copy of the
+/// guide of another `kervan` version. `None` when it is, without a copy, or outside a Cargo project.
 pub fn stale_warning(dir: &Path) -> Option<String> {
     let located = locate(dir).ok()?;
     kervan::guide::stale_warning(&located.root.join("LLM.md"), &located.version)

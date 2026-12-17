@@ -135,11 +135,11 @@ Migrations::new(format!("migrations/{backend}"))
 ```
 
 Write the migration for one database, then translate it with the rules on this page, by hand or
-with an AI assistant. Every project has a copy of `LLM.md`; its section 5.1 holds the same rules,
-written for assistants. A prompt that works:
+with an AI assistant. The guide for agents holds the same rules, written for assistants, in
+`llm/schema.md` ([Guide for coding agents](../01-getting-started/05-guide-for-agents.md)). A prompt that works:
 
 > Translate `migrations/postgres/0004_x.sql` to MySQL and SQLite for a Kervan app. Follow
-> LLM.md section 5.1 exactly: use only the DDL in its column table, table-level foreign keys,
+> llm/schema.md of the Kervan guide exactly: use only the DDL in its column table, table-level foreign keys,
 > and its rules for changing a table.
 
 Generate `src/schema` from **one** database, PostgreSQL if you support it. Three things have no

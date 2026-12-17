@@ -1,4 +1,4 @@
-//! Migrations are plain SQL, one folder per backend with the same file names (LLM.md §5.1 says
+//! Migrations are plain SQL, one folder per backend with the same file names (llm/schema.md says
 //! how to write each type on each backend). After adding one: `cargo run -- migrate`, then
 //! `kervan schema pull`.
 

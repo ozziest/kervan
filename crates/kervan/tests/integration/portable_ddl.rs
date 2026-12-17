@@ -1,6 +1,6 @@
-//! LLM.md §5.1 "Migrations for several databases": every row of the column table, applied to
+//! The column table of llm/schema.md ("Migrations for several databases"): every row, applied to
 //! each backend with that backend's DDL, works with the schema PostgreSQL pulls (the types in
-//! the first column): written, read back unchanged and filtered. The table is read from LLM.md,
+//! the first column): written, read back unchanged and filtered. The table is read from llm/schema.md,
 //! so the document cannot say something this test does not check.
 
 use crate::common::each_backend;
@@ -15,10 +15,10 @@ pub struct Row {
     pub ddl: [String; 3],
 }
 
-/// The rows between the `portable-ddl` markers of LLM.md.
+/// The rows between the `portable-ddl` markers of llm/schema.md.
 pub fn rows() -> Vec<Row> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../LLM.md");
-    let text = std::fs::read_to_string(&path).expect("LLM.md");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../llm/schema.md");
+    let text = std::fs::read_to_string(&path).expect("llm/schema.md");
     let start = text
         .find("<!-- portable-ddl:start -->")
         .expect("start marker");
@@ -48,10 +48,10 @@ pub fn rows() -> Vec<Row> {
                     .and_then(|n| n.strip_suffix(')'))
                 {
                     Some(n) => ColumnType::Varchar(n.parse().expect("length")),
-                    None => panic!("LLM.md portable-ddl: unknown type `{other}`"),
+                    None => panic!("llm/schema.md portable-ddl: unknown type `{other}`"),
                 },
             };
-            let ddl = |i: usize| code(cells[i]).unwrap_or_else(|| panic!("LLM.md portable-ddl: `{line}`"));
+            let ddl = |i: usize| code(cells[i]).unwrap_or_else(|| panic!("llm/schema.md portable-ddl: `{line}`"));
             Row { ty, primary_key: cells[0].contains("primary key"), ddl: [ddl(1), ddl(2), ddl(3)] }
         })
         .collect()

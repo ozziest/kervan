@@ -11,7 +11,8 @@
 //!   what happens. `cargo run -- kervan routes --explain "<METHOD> <path>"` prints the same steps.
 //! - Business logic lives in hooks: `async fn(ctx: BeforeInsert) -> HookResult<BeforeInsert>`.
 //!
-//! The LLM-oriented guide is `LLM.md`; it ships in this crate as [`guide::TEXT`].
+//! The guide for coding agents is `LLM.md` and the `llm/` folder; both ship in this crate (see
+//! [`guide`]).
 #![forbid(unsafe_code)]
 
 pub mod app;

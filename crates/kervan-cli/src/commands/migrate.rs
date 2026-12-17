@@ -56,7 +56,9 @@ pub fn migrate_new(args: &[&str]) -> Result<ExitCode, String> {
         }
     }
     if dirs.len() > 1 {
-        println!("\nwrite it for each database: LLM.md §5.1 lists the DDL of every type on each one");
+        println!(
+            "\nwrite it for each database: the guide for agents (llm/schema.md in the kervan crate; `kervan llm` prints where) lists the DDL of every type on each one"
+        );
     }
     Ok(ExitCode::SUCCESS)
 }

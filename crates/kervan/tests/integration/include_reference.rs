@@ -1,4 +1,4 @@
-//! The examples of the include reference (the website's "Includes" page and LLM.md 9.2), run on
+//! The examples of the include reference (the website's "Includes" page and llm/queries.md), run on
 //! every backend. Each case is one line of the reference: a request, and the part of the answer
 //! it shows. When includes change, this test fails until the reference is updated.
 

@@ -5,7 +5,7 @@ use super::{generated, report};
 use crate::codegen::HEADER;
 
 /// `kervan schema check`: exit 1 when `<out>` differs from what `pull` would write. For CI.
-/// It also warns (without failing) when `LLM.md` is not the guide of the `kervan` crate in use.
+/// It also warns (without failing) when `LLM.md` is an old full copy of another version's guide.
 pub async fn check(args: &[&str]) -> Result<ExitCode, String> {
     if let Some(warning) = crate::guide::stale_warning(Path::new(".")) {
         eprintln!("warning: {warning}");

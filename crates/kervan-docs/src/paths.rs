@@ -17,6 +17,8 @@ pub struct Paths {
     pub golden: PathBuf,
     /// `LLM.md`: copied to the site as-is.
     pub llm_md: PathBuf,
+    /// `llm/`: the topic files of the guide `LLM.md` links to, copied to the site as-is.
+    pub llm_dir: PathBuf,
     /// Where the site is written.
     pub dist: PathBuf,
 }
@@ -32,6 +34,7 @@ impl Paths {
             theme: website.join("theme"),
             golden: root.join("golden"),
             llm_md: root.join("LLM.md"),
+            llm_dir: root.join("llm"),
             dist: website.join("dist"),
         }
     }

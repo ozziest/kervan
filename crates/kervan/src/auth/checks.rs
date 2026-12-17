@@ -140,7 +140,7 @@ pub(crate) fn auth<S: Send + Sync + 'static>(
     if let Carrier::Jwt { keys, .. } = &guard.carrier
         && let Some(problem) = keys.problem()
     {
-        out.push(error("KERVAN-E073", at, problem.to_string(), "fix the key (see LLM.md, Authentication)."));
+        out.push(error("KERVAN-E073", at, problem.to_string(), "fix the key (see the guide for agents, llm/auth.md)."));
     }
 
     // E074: columns.

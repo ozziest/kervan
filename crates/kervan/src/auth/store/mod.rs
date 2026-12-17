@@ -113,7 +113,7 @@ impl std::fmt::Debug for Store {
 }
 
 impl Store {
-    /// A table you create (its SQL is in LLM.md, "Authentication"), named column by column.
+    /// A table you create (its SQL is in the guide for agents, llm/auth.md), named column by column.
     /// Writes run in the request's transaction.
     pub fn table(sessions: SessionTable) -> Self {
         Store(Backend::Table(Box::new(sessions)))

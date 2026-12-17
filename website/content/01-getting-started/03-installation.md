@@ -50,40 +50,9 @@ next:
   cargo run
 ```
 
-Every new project also gets a copy of `LLM.md`, the guide that coding agents read.
-
-## Keep LLM.md up to date
-
-`LLM.md` describes one version of Kervan; its third line names it (`Kervan version: 0.0.5`). The
-copy in your project does not change when you upgrade, and an agent that reads an old copy
-writes code for the old API, or says a feature does not exist. After you raise `kervan` in
-`Cargo.toml`, write the matching guide:
-
-```shell
-kervan llm
-```
-
-```text title=terminal
-LLM.md updated: Kervan 0.0.4 → 0.0.5
-```
-
-- The guide ships inside the `kervan` crate. `kervan llm` copies the one of the version in
-  `Cargo.lock` (found with `cargo metadata`), whatever the version of the command itself. It
-  works offline once the crate is downloaded, and with a git or path dependency too.
-- When the copy is already right it says `LLM.md is already the guide of Kervan 0.0.5` and writes
-  nothing. Edits you made to `LLM.md` are overwritten: keep your own notes for agents in another
-  file.
-- Two places warn about an old copy, without failing: `kervan schema check` (so CI shows it), and
-  `cargo run` when the server starts in a debug build:
-
-  ```text title=terminal
-  warning: LLM.md is the guide of Kervan 0.0.4, but this project uses Kervan 0.0.5. Run `kervan llm` to update it.
-  ```
-
-  A project without `LLM.md` gets no warning.
-- Errors: the project does not depend on `kervan`; it builds with two `kervan` versions (keep
-  one); or its `kervan` version is 0.0.2 or older, which ship no guide in the crate (upgrade
-  `kervan`).
+Every new project also gets an `LLM.md`: a pointer that sends coding agents to the guide inside
+the `kervan` crate of the version in `Cargo.lock`, so it never goes out of date when you upgrade.
+See [Guide for coding agents](05-guide-for-agents.md).
 
 ## Databases
 

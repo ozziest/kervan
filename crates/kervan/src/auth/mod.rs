@@ -274,7 +274,7 @@ pub(crate) fn connect<'a>(
                 at,
                 format!("the auth middleware names `{name}`, which the app does not define."),
                 if known.is_empty() {
-                    "add `api.auth(\"<name>\", guard)` (see LLM.md, Authentication).".to_string()
+                    "add `api.auth(\"<name>\", guard)` (see the guide for agents, llm/auth.md).".to_string()
                 } else {
                     format!("use one of: {}.", known.join(", "))
                 },

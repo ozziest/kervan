@@ -79,7 +79,7 @@ hooks to `tables/users/hooks.rs` and keep the endpoint statements in `users.rs`.
 
 ```bash
 kervan new my-api                               # a new project
-kervan llm                                      # LLM.md for the kervan version in Cargo.lock
+kervan llm                                      # where the guide for agents of your kervan version is
 kervan schema pull                              # src/schema/*.rs from the live database
 kervan schema check                             # exit 1 when the schema changed (for CI)
 kervan migrate new add_tags                     # the next empty migration file

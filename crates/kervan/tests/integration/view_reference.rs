@@ -1,4 +1,4 @@
-//! The examples of the view reference (the website's "Views" page and LLM.md 6.5), run on every
+//! The examples of the view reference (the website's "Views" page and llm/resources.md), run on every
 //! backend. Each case is one line of the reference: a request, and the answer it gets. When
 //! views change, this test fails until the reference is updated.
 

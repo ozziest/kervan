@@ -39,7 +39,7 @@ fn writes_the_skeleton() {
     let docker = read("Dockerfile");
     assert!(docker.contains("--bin my-api") && docker.contains("ENTRYPOINT [\"/app/my-api\"]"), "{docker}");
     assert!(read(".dockerignore").contains(".env"), "secrets stay out of the image");
-    assert!(read("LLM.md").starts_with("# Kervan: Guide for LLM Agents"));
+    assert!(read("LLM.md").starts_with("# Kervan documentation"), "a pointer to the guide in the crate");
 }
 
 #[test]

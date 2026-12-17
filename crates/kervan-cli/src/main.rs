@@ -4,7 +4,7 @@
 //! kervan schema pull [--config kervan.toml]        write src/schema/*.rs from the database
 //! kervan schema check [--config kervan.toml]       compare src/schema with the database (exit 1 on drift)
 //! kervan new <name> [--kervan-path <path>]         a project skeleton in ./<name>
-//! kervan llm                                       write LLM.md: the guide of the kervan crate in use
+//! kervan llm                                       print where the guide of the kervan crate in use is
 //! kervan migrate new <name> [--reversible] [--config kervan.toml]
 //!                                                  the next empty migration in each [migrations] folder
 //! kervan relations suggest [--config kervan.toml]  print Relation drafts from foreign keys

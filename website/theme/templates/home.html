@@ -220,24 +220,22 @@ error[KERVAN-E013] users · force_delete
     <div class="nebula" aria-hidden="true"></div>
     <div class="split">
       <div class="window gborder">
-        <div class="window-bar"><span class="file">LLM.md</span><span class="bar-spacer"></span><span class="badge">In every new project</span></div>
+        <div class="window-bar"><span class="file">LLM.md</span><span class="bar-spacer"></span><span class="badge">Inside the kervan crate</span></div>
         <div class="llm-file">
-          <p class="llm-quote">When this file and your memory disagree, <strong>this file wins.</strong></p>
+          <p class="llm-quote">When this guide and your memory disagree, <strong>this guide wins.</strong></p>
           <ol class="llm-toc">
             <li><span class="n">1.</span> Rules</li>
             <li><span class="n">2.</span> Project layout</li>
             <li><span class="n">3.</span> Workflow</li>
-            <li><span class="n">4.</span> main.rs, lib.rs, app.rs</li>
-            <li><span class="n">5.</span> Schema</li>
-            <li><span class="n">6.</span> Resources and endpoints</li>
-            <li><span class="n">7.</span> Hooks and events</li>
-            <li><span class="n">8.</span> Forms and validation</li>
-            <li><span class="n">9.</span> Pagination</li>
-            <li><span class="n">10.</span> Errors at a glance</li>
-            <li><span class="n">11.</span> Transactions</li>
-            <li><span class="n">12.</span> Testing</li>
-            <li><span class="n">13.</span> Not implemented yet</li>
-            <li><span class="n">14.</span> Common mistakes</li>
+            <li><span class="n">→</span> llm/app.md</li>
+            <li><span class="n">→</span> llm/resources.md</li>
+            <li><span class="n">→</span> llm/hooks.md</li>
+            <li><span class="n">→</span> llm/forms.md</li>
+            <li><span class="n">→</span> llm/queries.md</li>
+            <li><span class="n">→</span> llm/relations.md</li>
+            <li><span class="n">→</span> llm/access.md</li>
+            <li><span class="n">→</span> llm/errors.md</li>
+            <li><span class="n">→</span> … one file per feature</li>
           </ol>
         </div>
       </div>
@@ -245,10 +243,10 @@ error[KERVAN-E013] users · force_delete
         <div class="section-head">
           <p class="eyebrow">Built for agents</p>
           <h2 class="h2">Agents read LLM.md. <span class="grad">People read the diff.</span></h2>
-          <p class="section-lead">{{ site.title }} is designed for teams where an LLM writes the first draft. One file teaches it the whole framework, and the compiler catches what it gets wrong.</p>
+          <p class="section-lead">{{ site.title }} is designed for teams where an LLM writes the first draft. One guide teaches it the whole framework, and the compiler catches what it gets wrong.</p>
         </div>
         <div class="points">
-          <div class="point"><span class="arrow grad">→</span><h3>The whole framework in one file</h3><p><code class="inline-code">kervan new</code> copies <a href="{{ site.base }}/LLM.md">LLM.md</a> into every project. Its examples are copies of the golden project's code, and a test fails when they differ.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>The guide of your exact version</h3><p><a href="{{ site.base }}/LLM.md">LLM.md</a> ships inside the <code class="inline-code">kervan</code> crate, with one file per feature, so an agent reads only what its task needs. A project's LLM.md points to the copy of the version in Cargo.lock. Its examples are copies of the golden project's code, and a test fails when they differ.</p></div>
         </div>
       </div>
     </div>

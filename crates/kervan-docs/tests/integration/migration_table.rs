@@ -1,4 +1,4 @@
-//! The column table of the website's Migrations page is the one in LLM.md §5.1, which the
+//! The column table of the website's Migrations page is the one in llm/schema.md ("Migrations for several databases"), which the
 //! portable DDL tests apply to every database. A change to one without the other fails here.
 
 fn read(path: &str) -> String {
@@ -21,8 +21,8 @@ fn table(text: &str, after: &str) -> Vec<String> {
 
 #[test]
 fn the_website_shows_the_tested_table() {
-    let llm = table(&read("LLM.md"), "<!-- portable-ddl:start -->");
+    let llm = table(&read("llm/schema.md"), "<!-- portable-ddl:start -->");
     let site = table(&read("website/content/02-core-concepts/09-migrations.md"), "## Column types");
     assert!(llm.len() > 10, "{llm:?}");
-    assert_eq!(site, llm, "copy the table from LLM.md section 5.1 to the Migrations page");
+    assert_eq!(site, llm, "copy the table from llm/schema.md to the Migrations page");
 }

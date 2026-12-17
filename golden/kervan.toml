@@ -6,7 +6,7 @@ url_env = "DATABASE_URL"
 out = "src/schema"
 exclude = ["_sqlx_migrations"]
 
-# `kervan migrate new <name>` writes the next file in each folder (LLM.md §5.1).
+# `kervan migrate new <name>` writes the next file in each folder (llm/schema.md).
 [migrations]
 dirs = ["migrations/postgres", "migrations/mysql", "migrations/sqlite"]
 

@@ -244,7 +244,7 @@ impl<S: Send + Sync + 'static> BuiltApp<S> {
         if self.runtime.inspector.is_some() {
             eprintln!("Inspector: http://{address}{}", crate::inspector::PATH);
         }
-        // Development only: the project's copy of the guide for agents should match this crate.
+        // Development only: an old full copy of the guide for agents, from another version.
         if cfg!(debug_assertions)
             && let Some(warning) = crate::guide::stale_warning(std::path::Path::new("LLM.md"), crate::guide::VERSION)
         {

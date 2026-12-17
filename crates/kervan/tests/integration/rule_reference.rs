@@ -1,5 +1,5 @@
 //! The examples of the validation rule reference (the website's "Validation rules" page and
-//! LLM.md 8.3), checked against the rules. Each case is one line of the reference: a body, and
+//! llm/forms.md), checked against the rules. Each case is one line of the reference: a body, and
 //! the errors it gets. When a rule changes, this test fails until the reference is updated.
 
 use crate::common::schema::users;

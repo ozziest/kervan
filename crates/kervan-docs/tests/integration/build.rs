@@ -46,6 +46,7 @@ fn the_real_website_builds() {
     assert!(!hooks.contains("style=\""), "no inline styles: the CSP forbids them");
     assert!(paths.dist.join("search-index.json").exists());
     assert!(paths.dist.join("LLM.md").exists());
+    assert!(paths.dist.join("llm/resources.md").exists(), "the topic files LLM.md links to");
     assert_every_site_url_has_the_base(&paths.dist, base);
     std::fs::remove_dir_all(out).unwrap();
 }

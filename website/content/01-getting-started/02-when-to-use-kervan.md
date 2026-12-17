@@ -31,7 +31,7 @@ Kervan is a good fit when all of these are true:
   without writing every handler by hand.
 
 It fits especially well when an agent writes the first draft. The agent follows one pattern from
-`LLM.md`, the compiler rejects methods it invents, and the reviewer reads a few lines per
+the guide for agents ([`LLM.md`](05-guide-for-agents.md)), the compiler rejects methods it invents, and the reviewer reads a few lines per
 endpoint instead of a handler.
 
 ## Kervan or Supabase and PostgREST

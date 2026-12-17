@@ -1,5 +1,5 @@
 //! The examples of the filter operator reference (the website's "Filter operators" page and
-//! LLM.md 9.1), run on every backend. Each case is one line of the reference: a `q` filter, and
+//! llm/queries.md), run on every backend. Each case is one line of the reference: a `q` filter, and
 //! the rows it finds or the error it gets. When the filter language changes, this test fails
 //! until the reference is updated.
 

@@ -13,7 +13,7 @@ pub(super) fn all(name: &str, crate_name: &str, kervan_path: Option<&Path>) -> V
         (".gitignore", GITIGNORE.to_string()),
         ("Dockerfile", DOCKERFILE.replace("{name}", name)),
         (".dockerignore", DOCKERIGNORE.to_string()),
-        ("LLM.md", include_str!("../../LLM.md").to_string()),
+        ("LLM.md", kervan::guide::POINTER.to_string()),
         ("src/main.rs", MAIN_RS.replace("{crate}", crate_name)),
         ("src/lib.rs", LIB_RS.to_string()),
         ("src/app.rs", APP_RS.to_string()),
@@ -56,7 +56,7 @@ out = "src/schema"
 exclude = ["_sqlx_migrations"]
 
 # Where `kervan migrate new <name>` writes. For an app that runs on several databases, one folder
-# per database with the same file names (LLM.md §5.1):
+# per database with the same file names (the Kervan guide, llm/schema.md):
 # dirs = ["migrations/postgres", "migrations/mysql", "migrations/sqlite"]
 [migrations]
 dirs = ["migrations"]
@@ -152,7 +152,7 @@ use kervan::{AppConfig, BuildErrors, BuiltApp, Database};
 
 use app::{Api, AppState};
 
-/// The whole application: every URL it serves starts at a line here (LLM.md, section 2).
+/// The whole application: every URL it serves starts at a line here (the Kervan guide: LLM.md, "Project layout").
 pub fn build(config: AppConfig, db: Database, state: AppState) -> Result<BuiltApp<AppState>, BuildErrors> {
     let mut api = Api::new(config, db, state);
     api.prefix("/api"); // starts every path; remove it to serve at `/`
@@ -186,7 +186,7 @@ pub type AfterDelete = kervan::AfterDelete<AppState>;
 "#;
 
 const SHARED_RS: &str = r#"//! What several tables use: the page size rules, views, middlewares and presets. Something
-//! only one table uses stays in that table's file. See LLM.md, section 2.
+//! only one table uses stays in that table's file. See the Kervan guide: LLM.md, "Project layout".
 
 use kervan::prelude::*;
 
@@ -197,7 +197,7 @@ pub const PAGINATE_DEFAULTS: PerPage = PerPage { default: 10, min: 1, max: 100 }
 
 const TABLES_RS: &str = r#"//! One file per table, named after the table and never after a URL: the URLs are in the
 //! `api.resource(..)` lines. A table file reads top to bottom: field lists and rules, then one
-//! function with one statement per endpoint, then the hooks. See LLM.md, section 2.
+//! function with one statement per endpoint, then the hooks. See the Kervan guide: LLM.md, "Project layout".
 //!
 //! ```ignore
 //! // src/tables/users.rs

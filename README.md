@@ -107,8 +107,9 @@ request runs.
   - `after_commit_event` runs only after a successful commit.
 - **Made for AI-assisted teams.**
   - Every feature has one way to be written.
-  - [`LLM.md`](LLM.md) gives coding agents the whole API, and lists what does not exist so they
-    do not invent it.
+  - [`LLM.md`](LLM.md) and [`llm/`](llm) give coding agents the whole API, one file per
+    feature, and list what does not exist so they do not invent it. The guide ships inside the
+    `kervan` crate; a project's `LLM.md` points agents to the copy of the version in `Cargo.lock`.
 - **No macros in your code.** Plain Rust functions and values. The only generated code is your
   schema, from `kervan schema pull`, and it is committed and reviewable.
 
@@ -163,8 +164,8 @@ KERVAN_TEST_MYSQL_URL="mysql://root:pw@127.0.0.1:3306/kervan?ssl-mode=required" 
 ## How you work with Kervan
 
 1. Write a migration in plain SQL (`kervan migrate new <name>`) and apply it with
-   `cargo run -- migrate`. An app for several databases keeps one folder per database; LLM.md
-   §5.1 lists the DDL of every type on each, checked by a test.
+   `cargo run -- migrate`. An app for several databases keeps one folder per database; `llm/schema.md`
+   lists the DDL of every type on each, checked by a test.
 2. Run `kervan schema pull` to generate `src/schema/*.rs` from the database, then review the diff.
 3. Declare resources and endpoints, and put business rules in hooks.
 4. Run `cargo run -- kervan routes --explain "<METHOD> <path>"` to check a route's flow. While
@@ -182,7 +183,7 @@ KERVAN_TEST_MYSQL_URL="mysql://root:pw@127.0.0.1:3306/kervan?ssl-mode=required" 
 | [`kervan-client`](kervan-client) | The JavaScript and TypeScript client, typed by its `generate` command from the OpenAPI document |
 | [`website`](website) | The documentation website: Markdown pages, theme and settings |
 | [`crates/kervan-docs`](crates/kervan-docs) | Builds the website: `cargo run -p kervan-docs` (or `-- serve`) |
-| [`LLM.md`](LLM.md) | The complete usage guide, written for AI coding agents and readable by humans |
+| [`LLM.md`](LLM.md), [`llm`](llm) | The usage guide for AI coding agents, readable by humans: `LLM.md` holds the rules and an index, `llm/` one file per feature |
 
 ## Background
 

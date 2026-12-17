@@ -1,4 +1,4 @@
-//! LLM.md §5.1 "Migrations for several databases", checked on real databases: what
+//! The column table of llm/schema.md ("Migrations for several databases"), checked on real databases: what
 //! `kervan schema pull` reads from each row of the column table on each backend, and every rule
 //! about keys, indexes and `ALTER TABLE` the section states.
 
@@ -11,11 +11,11 @@ struct Row {
     ddl: [String; 3],
 }
 
-/// The rows between the `portable-ddl` markers of LLM.md (the same parser as the runtime test in
+/// The rows between the `portable-ddl` markers of llm/schema.md (the same parser as the runtime test in
 /// `crates/kervan/tests/integration/portable_ddl.rs`).
 fn rows() -> Vec<Row> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../LLM.md");
-    let text = std::fs::read_to_string(&path).expect("LLM.md");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../llm/schema.md");
+    let text = std::fs::read_to_string(&path).expect("llm/schema.md");
     let start = text
         .find("<!-- portable-ddl:start -->")
         .expect("start marker");
@@ -44,10 +44,10 @@ fn rows() -> Vec<Row> {
                         .strip_prefix("Varchar(")
                         .and_then(|n| n.strip_suffix(')'))
                         .and_then(|n| n.parse().ok())
-                        .unwrap_or_else(|| panic!("LLM.md portable-ddl: unknown type `{other}`")),
+                        .unwrap_or_else(|| panic!("llm/schema.md portable-ddl: unknown type `{other}`")),
                 ),
             };
-            let ddl = |i: usize| code(cells[i]).unwrap_or_else(|| panic!("LLM.md portable-ddl: `{line}`"));
+            let ddl = |i: usize| code(cells[i]).unwrap_or_else(|| panic!("llm/schema.md portable-ddl: `{line}`"));
             Row { ty, primary_key: cells[0].contains("primary key"), ddl: [ddl(1), ddl(2), ddl(3)] }
         })
         .collect()

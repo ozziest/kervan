@@ -1,5 +1,5 @@
 //! Every startup error code the framework can report is explained in two places: the website's
-//! errors page and LLM.md. This test keeps both lists in step with the code.
+//! errors page and llm/errors.md (the guide for agents). This test keeps both lists in step with the code.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -47,7 +47,7 @@ fn every_error_code_is_documented() {
     codes_in_sources(&root.join("crates/kervan/src"), &mut used);
     assert!(!used.is_empty(), "no error codes found in crates/kervan/src");
 
-    let documents = [root.join("website/content/05-api-and-clients/03-errors.md"), root.join("LLM.md")];
+    let documents = [root.join("website/content/05-api-and-clients/03-errors.md"), root.join("llm/errors.md")];
     for document in documents {
         let documented = codes_in(&read(&document));
         let missing: Vec<_> = used.difference(&documented).collect();

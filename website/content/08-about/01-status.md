@@ -51,7 +51,7 @@ Kervan is an early MVP. Read this page before you build anything real on it.
 
 The goal of 0.1 is a stable API for what already exists, not more features:
 
-- Names and signatures may still change. Each change updates `LLM.md`, the golden project and
+- Names and signatures may still change. Each change updates the guide for agents (`LLM.md`, `llm/`), the golden project and
   these pages in the same commit, so they never disagree with the code.
 - Every startup check keeps its `KERVAN-E` code, and every error keeps its `code`.
 - New features wait until after 0.1, unless they fix a security problem.
