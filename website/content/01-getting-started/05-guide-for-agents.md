@@ -76,7 +76,7 @@ kervan llm
 ```
 
 ```text title=terminal
-The guide of Kervan 0.0.5: /home/me/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/kervan-0.0.5
+The guide of Kervan 0.0.6: /home/me/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/kervan-0.0.6
 Read LLM.md there first; it says which file of llm/ covers each feature.
 ```
 
@@ -84,8 +84,8 @@ It also writes the pointer when the project has no `LLM.md`, and replaces an **o
 of the guide (older projects kept one; it names its version on the line `Kervan version: X`):
 
 ```text title=terminal
-LLM.md replaced: it was a copy of the guide of Kervan 0.0.4; it is now a pointer to the guide of the kervan version in use
-The guide of Kervan 0.0.5: /home/me/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/kervan-0.0.5
+LLM.md replaced: it was a copy of the guide of Kervan 0.0.5; it is now a pointer to the guide of the kervan version in use
+The guide of Kervan 0.0.6: /home/me/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/kervan-0.0.6
 Read LLM.md there first; it says which file of llm/ covers each feature.
 ```
 
@@ -105,7 +105,7 @@ failing, from `kervan schema check` (so CI shows it) and from `cargo run` when t
 in a debug build:
 
 ```text title=terminal
-warning: LLM.md is a copy of the guide of Kervan 0.0.4, but this project uses Kervan 0.0.5. Run `kervan llm` to replace it with a pointer to the guide of the version in use.
+warning: LLM.md is a copy of the guide of Kervan 0.0.5, but this project uses Kervan 0.0.6. Run `kervan llm` to replace it with a pointer to the guide of the version in use.
 ```
 
 The pointer, a copy of the same version, or no `LLM.md` at all gives no warning.
