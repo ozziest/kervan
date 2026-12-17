@@ -18,6 +18,7 @@ export type {
 } from "./config.ts";
 export { etagOf } from "./etag.ts";
 export { type FieldError, isKervanError, KervanError, KervanQueryError } from "./errors.ts";
+export { FilteredWrite } from "./filtered.ts";
 export { MAX_CONDITIONS, MAX_DEPTH, MAX_IN_VALUES } from "./filter.ts";
 export { CursorQuery, PageQuery, Query } from "./query.ts";
 export type { Body, Item, Resource } from "./resource.ts";

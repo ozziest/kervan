@@ -19,6 +19,8 @@ pub struct BulkPatch<S> {
     pub(crate) references: Vec<Relation>,
     pub(crate) touch: Option<Column>,
     pub(crate) limit: BulkLimit,
+    /// `delete_where` / `patch_where`: the rows come from `?q=`, not from ids.
+    pub(crate) select: super::WhereRules,
     pub(crate) before_patch: Slot<BeforeUpdate<S>>,
     pub(crate) after_patch: Slot<AfterUpdate<S>>,
 }
@@ -31,6 +33,7 @@ pub(crate) fn bulk_patch<S: Send + Sync + 'static>() -> BulkPatch<S> {
         references: Vec::new(),
         touch: None,
         limit: BulkLimit::default(),
+        select: super::WhereRules::default(),
         before_patch: Slot::new("before_patch"),
         after_patch: Slot::new("after_patch"),
     }
@@ -98,3 +101,9 @@ impl<S: Send + Sync + 'static> BulkEndpoint for BulkPatch<S> {
 impl<S: Send + Sync + 'static> super::ScopedEndpoint for BulkPatch<S> {}
 
 impl<S: Send + Sync + 'static> super::ChangingEndpoint for BulkPatch<S> {}
+
+impl<S: Send + Sync + 'static> super::FilteredEndpoint for BulkPatch<S> {
+    fn where_rules_mut(&mut self) -> &mut super::WhereRules {
+        &mut self.select
+    }
+}

@@ -103,6 +103,19 @@ export async function examples() {
   }
   // docs:end client_bulk
 
+  // docs:start client_where
+  // The rows a filter matches: the same `where` methods as a read, then `.update` or `.delete`.
+  const unpublished = await api
+    .resource("posts")
+    .where("user_id", 7)
+    .update({ published: false }); // PATCH /api/posts?q={"user_id":7} → the rows
+  const removed = await api
+    .resource("posts")
+    .where("published", false)
+    .delete(); // DELETE /api/posts?q={"published":false} → how many (soft)
+  // More matching rows than the endpoint's max_items: `bulk.too_many`, nothing written.
+  // docs:end client_where
+
   // docs:start client_errors
   try {
     await api.resource("users").insert({ name: "A", email: "not an email" });

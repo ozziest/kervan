@@ -20,6 +20,7 @@ mod drift;
 mod enums;
 mod explain;
 mod filter_reference;
+mod filtered_writes;
 mod form_body;
 mod health;
 mod hooks;

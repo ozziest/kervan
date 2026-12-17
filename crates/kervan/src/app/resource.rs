@@ -211,6 +211,22 @@ impl<S: Send + Sync + 'static> Resource<S> {
         push_endpoint!(self, BulkForceDelete, bulk_delete(true))
     }
 
+    /// `PATCH /{path}?q=..` `{..}` → `200` + `{"data": [..]}`: the same fields on every row the
+    /// filter matches, in one transaction, all or none. The client picks rows with the filters
+    /// the endpoint opens (`FilteredEndpoint`). Needs `.require_filter()` or a `.where_eq(..)`
+    /// (`KERVAN-E116`), and `.max_items(n)` or `.unlimited("why")`: more matching rows than `n`
+    /// is a `400 bulk.too_many` and nothing is written.
+    pub fn patch_where(&mut self) -> &mut BulkPatch<S> {
+        push_endpoint!(self, PatchWhere, bulk_patch())
+    }
+
+    /// `DELETE /{path}?q=..` → `200` + `{"deleted": n}`: deletes every row the filter matches
+    /// (soft deletes with `.soft_delete(..)`), in one transaction, all or none. Same rules as
+    /// `patch_where`.
+    pub fn delete_where(&mut self) -> &mut BulkDelete<S> {
+        push_endpoint!(self, DeleteWhere, bulk_delete(false))
+    }
+
     /// `GET /{path}` → `200` + `{ data, pagination }`. `per_page` is required: the page size
     /// rules are always visible here (`PerPage { default, min, max }`, usually a shared const).
     pub fn paginate(&mut self, per_page: PerPage) -> &mut Paginate<S> {

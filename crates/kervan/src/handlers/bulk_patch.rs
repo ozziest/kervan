@@ -56,14 +56,34 @@ pub async fn bulk_patch<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bul
         &cfg.common.row_scopes,
     )
     .await?;
+    patch_rows(ctx, cfg, rows, set).await
+}
 
+/// `set` on every row of `rows` (found by ids or by a filter): fillable, policy, validation of
+/// every row before any write, hooks, UPDATE, then the `{"data": [..]}` answer. Shared by
+/// `bulk_patch` and `patch_where`.
+pub(crate) async fn patch_rows<S: Send + Sync + 'static>(
+    ctx: ResourceCtx<S>,
+    cfg: &BulkPatch<S>,
+    rows: Vec<crate::record::Record>,
+    set: Value,
+) -> Result<Outcome, Halt> {
+    let table = ctx.endpoint.table;
+    let ids: Vec<Value> = rows
+        .iter()
+        .map(|row| {
+            row.get_named(table.primary_key.name)
+                .cloned()
+                .unwrap_or(Value::Null)
+        })
+        .collect();
     // The hooks and the rules see `set` as the request body.
     let req = ctx.req.clone().with_body(set);
     step("form.fillable");
     let mut form = form::pick(&req, &cfg.form)?;
 
     // The policy first, for every row: a refused row stops the request before any validation.
-    for (row, id) in rows.iter().zip(&ids.json) {
+    for (row, id) in rows.iter().zip(&ids) {
         cfg.common
             .policies
             .authorize(table.name, &req, &ctx.db, Action::Update, Some(row), &form)
@@ -73,7 +93,7 @@ pub async fn bulk_patch<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bul
 
     // Every row is checked before the first write: one failing row writes nothing.
     let mut errors = ItemErrors::default();
-    for (row, id) in rows.iter().zip(&ids.json) {
+    for (row, id) in rows.iter().zip(&ids) {
         step("form.validate");
         let checked = form::validate_on(table, cfg.form.rules(), &row.merged(&form), &form, &req);
         errors.keep(id_key(id), checked)?;

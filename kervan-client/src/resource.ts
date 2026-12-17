@@ -6,10 +6,12 @@
 import type { ClientConfig, RequestOptions } from "./config.ts";
 import { remember } from "./etag.ts";
 import { type Answer, send } from "./http.ts";
+import { type FilteredSender, FilteredWrite, STARTERS } from "./filtered.ts";
 import { CursorQuery, PageQuery, Query, type Runner } from "./query.ts";
 import type {
   ChildNames,
   CursorPage,
+  FilterSpec,
   IdOf,
   Page,
   ReadSpec,
@@ -136,12 +138,29 @@ type Endpoints<A, K extends string, S = SpecOf<A, K>> = (S extends { paginate: R
       }
     : {});
 
+type FilterOf<S> = S extends { patchWhere: { filter: infer A extends FilterSpec } }
+  ? S extends { deleteWhere: { filter: infer B extends FilterSpec } }
+    ? A & B
+    : A
+  : S extends { deleteWhere: { filter: infer B extends FilterSpec } }
+    ? B
+    : never;
+
+type PatchWhereOf<S> = S extends { patchWhere: infer P extends WriteSpec } ? P : never;
+type DeleteWhereOf<S> = S extends { deleteWhere: unknown } ? true : never;
+
+/** `patch_where` / `delete_where`: start with a `where` method, end with `.update(..)` or `.delete()`. */
+type Filtered<S> = [FilterOf<S>] extends [never]
+  ? {}
+  : Omit<FilteredWrite<FilterOf<S>, PatchWhereOf<S>, DeleteWhereOf<S>>, "update" | "delete" | "nodes" | "params">;
+
 /** One item of a resource, as a parent: `api.resource("users").item(7).resource("posts")`. */
 export interface Item<A, K extends string> {
   resource<C extends ChildNames<A, K>>(name: C): Resource<A, `${K}.${C}`>;
 }
 
-export type Resource<A, K extends string> = Endpoints<A, K> & {
+export type Resource<A, K extends string> = Endpoints<A, K> &
+  Filtered<SpecOf<A, K>> & {
   /** The item `id` as a parent of nested resources. */
   item(id: string | number): Item<A, K>;
 };
@@ -168,7 +187,20 @@ export function resource<A, K extends string>(config: ClientConfig, path: Segmen
       (a) => (a.data as { deleted: number }).deleted,
     );
 
+  const sendFiltered: FilteredSender = (method, params, body, options) =>
+    send(config, { method, segments: path, query: params, body, options }).then((a) => a.data);
+  const starters = Object.fromEntries(
+    STARTERS.map((name) => [
+      name,
+      (...args: unknown[]) => {
+        const start = new FilteredWrite(sendFiltered) as unknown as Record<string, (...a: unknown[]) => unknown>;
+        return start[name]!(...args);
+      },
+    ]),
+  );
+
   const impl = {
+    ...starters,
     paginate: () => new PageQuery(read(path)),
     cursor: () => new CursorQuery(read(path) as Runner<never>),
     search: (text: string) => new PageQuery(read([...path, "search"]), [["text", text]]),

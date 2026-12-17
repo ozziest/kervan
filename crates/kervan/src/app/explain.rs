@@ -65,6 +65,8 @@ pub(crate) fn route_info<S: Send + Sync + 'static>(route: &Route<S>) -> RouteInf
                         | EndpointKind::BulkPatch
                         | EndpointKind::BulkDelete
                         | EndpointKind::BulkForceDelete
+                        | EndpointKind::PatchWhere
+                        | EndpointKind::DeleteWhere
                 ) {
                     "rows"
                 } else {
@@ -116,6 +118,12 @@ fn describe<S: Send + Sync + 'static>(endpoint: &EndpointDef<S>, info: &Endpoint
         }
         EndpointDef::BulkForceDelete(cfg) => {
             (handlers::describe_bulk_delete(cfg, info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::PatchWhere(cfg) => {
+            (handlers::describe_patch_where(cfg, info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::DeleteWhere(cfg) => {
+            (handlers::describe_delete_where(cfg, info), cfg.common.commit_events.step_names())
         }
         EndpointDef::Paginate(cfg) => (handlers::describe_paginate(cfg, info), cfg.common.commit_events.step_names()),
         EndpointDef::CursorPaginate(cfg) => {

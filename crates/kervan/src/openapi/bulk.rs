@@ -198,3 +198,76 @@ fn references(op: &mut Op<'_>, notes: &mut Vec<(Column, String)>, relations: &[R
         notes.push((local, format!("When set, must be an existing `{}`.", remote.qualified())));
     }
 }
+
+/// `?q=` of `patch_where` / `delete_where`, and the lines every one of them has.
+fn filtered(op: &mut Op<'_>, components: &mut Components, select: &crate::endpoints::WhereRules, limit: &BulkLimit) {
+    let mut params =
+        super::params::query(components, &op.name, op.info.table, &select.query, super::params::Pages::None);
+    if select.require_filter {
+        for param in params.iter_mut().filter(|p| p["name"] == "q") {
+            param["required"] = json!(true);
+        }
+        op.line("`q` is required: a request without a filter is `400 filter.required`.");
+    }
+    op.params(params);
+    if let Some(max) = limit.max() {
+        op.line(format!(
+            "When the filter matches more than {max} items, nothing is written and the answer is `400 bulk.too_many`."
+        ));
+    }
+    if op.info.soft_delete.is_some() {
+        op.line("Soft-deleted items are left out.");
+    }
+}
+
+pub(crate) fn patch_where<S>(
+    op: &mut Op<'_>,
+    components: &mut Components,
+    errors: &Errors,
+    e: &BulkPatch<S>,
+    row: Value,
+) {
+    op.line(
+        "Writes the fields of the body to every item the filter `q` matches, in one transaction, all or none. The \
+         rules check each stored item with the body on top; when any fails, nothing is written and the 400 lists \
+         the failing items by id.",
+    );
+    filtered(op, components, &e.select, &e.limit);
+    let mut notes = Vec::new();
+    if let Some(column) = e.touch {
+        op.line(format!("`{}` is set to the current time.", column.name));
+        notes.push((column, format!("Set to the current time; {OVERWRITTEN}")));
+    }
+    references(op, &mut notes, &e.references);
+    let set = item_schema(components, &format!("{}.set", op.name), &e.form, false, notes);
+    request(op, set);
+    op.respond("200", json_body("The updated items, by primary key.", data(components, op, row)));
+    responses(op, components, errors, &e.limit);
+}
+
+pub(crate) fn delete_where<S>(
+    op: &mut Op<'_>,
+    components: &mut Components,
+    errors: &Errors,
+    e: &crate::endpoints::BulkDelete<S>,
+) {
+    op.line(match op.info.soft_delete {
+        Some(column) => format!(
+            "Soft deletes every item the filter `q` matches (sets `{}` to the current time), in one transaction, all \
+             or none.",
+            column.name
+        ),
+        None => "Removes every item the filter `q` matches, in one transaction, all or none.".to_string(),
+    });
+    filtered(op, components, &e.select, &e.limit);
+    let result = components.add(
+        &format!("{}.result", op.name),
+        json!({
+            "type": "object",
+            "properties": { "deleted": { "type": "integer", "minimum": 0, "description": "How many items were deleted." } },
+            "required": ["deleted"],
+        }),
+    );
+    op.respond("200", json_body("How many items were deleted.", result));
+    responses(op, components, errors, &e.limit);
+}

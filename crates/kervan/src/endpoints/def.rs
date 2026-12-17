@@ -18,6 +18,10 @@ pub enum EndpointDef<S> {
     BulkDelete(BulkDelete<S>),
     /// `DELETE /{path}/bulk/force`: many real deletes on a soft delete resource.
     BulkForceDelete(BulkDelete<S>),
+    /// `PATCH /{path}?q=..`: the same fields on every row the filter matches.
+    PatchWhere(BulkPatch<S>),
+    /// `DELETE /{path}?q=..`: deletes every row the filter matches.
+    DeleteWhere(BulkDelete<S>),
     Paginate(Paginate<S>),
     /// `GET /{path}` with keyset pages (`?after=`, `?before=`, `?last=`).
     CursorPaginate(CursorPaginate<S>),
@@ -42,7 +46,9 @@ impl<S> EndpointDef<S> {
             EndpointDef::Upsert(_) => EndpointKind::Upsert,
             EndpointDef::BulkInsert(_) => EndpointKind::BulkInsert,
             EndpointDef::BulkPatch(_) => EndpointKind::BulkPatch,
+            EndpointDef::PatchWhere(_) => EndpointKind::PatchWhere,
             EndpointDef::BulkDelete(_) => EndpointKind::BulkDelete,
+            EndpointDef::DeleteWhere(_) => EndpointKind::DeleteWhere,
             EndpointDef::BulkForceDelete(_) => EndpointKind::BulkForceDelete,
             EndpointDef::Paginate(_) => EndpointKind::Paginate,
             EndpointDef::CursorPaginate(_) => EndpointKind::CursorPaginate,
@@ -67,8 +73,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => e.common.transaction,
             EndpointDef::Upsert(e) => e.common.transaction,
             EndpointDef::BulkInsert(e) => e.common.transaction,
-            EndpointDef::BulkPatch(e) => e.common.transaction,
-            EndpointDef::BulkDelete(e) => e.common.transaction,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => e.common.transaction,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => e.common.transaction,
             EndpointDef::BulkForceDelete(e) => e.common.transaction,
             EndpointDef::Paginate(e) => e.common.transaction,
             EndpointDef::CursorPaginate(e) => e.common.transaction,
@@ -90,8 +96,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &mut e.common.parents,
             EndpointDef::Upsert(e) => &mut e.common.parents,
             EndpointDef::BulkInsert(e) => &mut e.common.parents,
-            EndpointDef::BulkPatch(e) => &mut e.common.parents,
-            EndpointDef::BulkDelete(e) => &mut e.common.parents,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &mut e.common.parents,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &mut e.common.parents,
             EndpointDef::BulkForceDelete(e) => &mut e.common.parents,
             EndpointDef::Paginate(e) => &mut e.common.parents,
             EndpointDef::CursorPaginate(e) => &mut e.common.parents,
@@ -115,8 +121,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &mut e.common.row_scopes,
             EndpointDef::Upsert(e) => &mut e.common.row_scopes,
             EndpointDef::BulkInsert(e) => &mut e.common.row_scopes,
-            EndpointDef::BulkPatch(e) => &mut e.common.row_scopes,
-            EndpointDef::BulkDelete(e) => &mut e.common.row_scopes,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &mut e.common.row_scopes,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &mut e.common.row_scopes,
             EndpointDef::BulkForceDelete(e) => &mut e.common.row_scopes,
             EndpointDef::Paginate(e) => &mut e.common.row_scopes,
             EndpointDef::CursorPaginate(e) => &mut e.common.row_scopes,
@@ -151,8 +157,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => parts!(e),
             EndpointDef::Upsert(e) => parts!(e),
             EndpointDef::BulkInsert(e) => parts!(e),
-            EndpointDef::BulkPatch(e) => parts!(e),
-            EndpointDef::BulkDelete(e) => parts!(e),
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => parts!(e),
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => parts!(e),
             EndpointDef::BulkForceDelete(e) => parts!(e),
             EndpointDef::Paginate(e) => parts!(e),
             EndpointDef::CursorPaginate(e) => parts!(e),
@@ -174,7 +180,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &e.form.fillable,
             EndpointDef::Upsert(e) => &e.form.fillable,
             EndpointDef::BulkInsert(e) => &e.form.fillable,
-            EndpointDef::BulkPatch(e) => &e.form.fillable,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.form.fillable,
             EndpointDef::Update(e) => &e.form.fillable,
             EndpointDef::Patch(e) => &e.form.fillable,
             _ => &[],
@@ -193,8 +199,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => parts!(e),
             EndpointDef::Upsert(e) => parts!(e),
             EndpointDef::BulkInsert(e) => parts!(e),
-            EndpointDef::BulkPatch(e) => parts!(e),
-            EndpointDef::BulkDelete(e) => parts!(e),
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => parts!(e),
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => parts!(e),
             EndpointDef::BulkForceDelete(e) => parts!(e),
             EndpointDef::Paginate(e) => parts!(e),
             EndpointDef::CursorPaginate(e) => parts!(e),
@@ -215,10 +221,13 @@ impl<S> EndpointDef<S> {
         use crate::policy::Action;
         match self {
             EndpointDef::Insert(_) | EndpointDef::BulkInsert(_) => Some(Action::Create),
-            EndpointDef::Update(_) | EndpointDef::Patch(_) | EndpointDef::BulkPatch(_) => Some(Action::Update),
+            EndpointDef::Update(_) | EndpointDef::Patch(_) | EndpointDef::BulkPatch(_) | EndpointDef::PatchWhere(_) => {
+                Some(Action::Update)
+            }
             EndpointDef::Delete(_)
             | EndpointDef::ForceDelete(_)
             | EndpointDef::BulkDelete(_)
+            | EndpointDef::DeleteWhere(_)
             | EndpointDef::BulkForceDelete(_) => Some(Action::Delete),
             _ => None,
         }
@@ -230,8 +239,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(_) | EndpointDef::Upsert(_) | EndpointDef::BulkInsert(_) | EndpointDef::Custom(_) => {
                 &[]
             }
-            EndpointDef::BulkPatch(e) => &e.common.scope,
-            EndpointDef::BulkDelete(e) => &e.common.scope,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.common.scope,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &e.common.scope,
             EndpointDef::BulkForceDelete(e) => &e.common.scope,
             EndpointDef::Paginate(e) => &e.common.scope,
             EndpointDef::CursorPaginate(e) => &e.common.scope,
@@ -254,8 +263,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &e.common.mcp,
             EndpointDef::Upsert(e) => &e.common.mcp,
             EndpointDef::BulkInsert(e) => &e.common.mcp,
-            EndpointDef::BulkPatch(e) => &e.common.mcp,
-            EndpointDef::BulkDelete(e) => &e.common.mcp,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.common.mcp,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &e.common.mcp,
             EndpointDef::BulkForceDelete(e) => &e.common.mcp,
             EndpointDef::Paginate(e) => &e.common.mcp,
             EndpointDef::CursorPaginate(e) => &e.common.mcp,
@@ -308,8 +317,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => Some(&e.common.invalidation),
             EndpointDef::Upsert(e) => Some(&e.common.invalidation),
             EndpointDef::BulkInsert(e) => Some(&e.common.invalidation),
-            EndpointDef::BulkPatch(e) => Some(&e.common.invalidation),
-            EndpointDef::BulkDelete(e) => Some(&e.common.invalidation),
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => Some(&e.common.invalidation),
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => Some(&e.common.invalidation),
             EndpointDef::BulkForceDelete(e) => Some(&e.common.invalidation),
             EndpointDef::Update(e) => Some(&e.common.invalidation),
             EndpointDef::Patch(e) => Some(&e.common.invalidation),
@@ -326,8 +335,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &e.common.search_sync,
             EndpointDef::Upsert(e) => &e.common.search_sync,
             EndpointDef::BulkInsert(e) => &e.common.search_sync,
-            EndpointDef::BulkPatch(e) => &e.common.search_sync,
-            EndpointDef::BulkDelete(e) => &e.common.search_sync,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.common.search_sync,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &e.common.search_sync,
             EndpointDef::BulkForceDelete(e) => &e.common.search_sync,
             EndpointDef::Update(e) => &e.common.search_sync,
             EndpointDef::Patch(e) => &e.common.search_sync,
@@ -344,8 +353,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => e.common.search_skip,
             EndpointDef::Upsert(e) => e.common.search_skip,
             EndpointDef::BulkInsert(e) => e.common.search_skip,
-            EndpointDef::BulkPatch(e) => e.common.search_skip,
-            EndpointDef::BulkDelete(e) => e.common.search_skip,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => e.common.search_skip,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => e.common.search_skip,
             EndpointDef::BulkForceDelete(e) => e.common.search_skip,
             EndpointDef::Update(e) => e.common.search_skip,
             EndpointDef::Patch(e) => e.common.search_skip,
@@ -393,6 +402,8 @@ impl<S> EndpointDef<S> {
     /// The query rules of an endpoint that reads (paginate, list_all, show).
     pub(crate) fn query_rules(&self) -> Option<&crate::query::QueryRules> {
         match self {
+            EndpointDef::PatchWhere(e) => Some(&e.select.query),
+            EndpointDef::DeleteWhere(e) => Some(&e.select.query),
             EndpointDef::Paginate(e) => Some(&e.query),
             EndpointDef::CursorPaginate(e) => Some(&e.query),
             EndpointDef::Search(e) => Some(&e.query),
@@ -405,6 +416,8 @@ impl<S> EndpointDef<S> {
     /// Mutable query rules (to resolve include presenters at build time).
     pub(crate) fn query_rules_mut(&mut self) -> Option<&mut crate::query::QueryRules> {
         match self {
+            EndpointDef::PatchWhere(e) => Some(&mut e.select.query),
+            EndpointDef::DeleteWhere(e) => Some(&mut e.select.query),
             EndpointDef::Paginate(e) => Some(&mut e.query),
             EndpointDef::CursorPaginate(e) => Some(&mut e.query),
             EndpointDef::Search(e) => Some(&mut e.query),
@@ -420,7 +433,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => Some(&e.common.presenter),
             EndpointDef::Upsert(e) => Some(&e.common.presenter),
             EndpointDef::BulkInsert(e) => Some(&e.common.presenter),
-            EndpointDef::BulkPatch(e) => Some(&e.common.presenter),
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => Some(&e.common.presenter),
             EndpointDef::Paginate(e) => Some(&e.common.presenter),
             EndpointDef::CursorPaginate(e) => Some(&e.common.presenter),
             EndpointDef::Search(e) => Some(&e.common.presenter),
@@ -431,6 +444,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Delete(_)
             | EndpointDef::ForceDelete(_)
             | EndpointDef::BulkDelete(_)
+            | EndpointDef::DeleteWhere(_)
             | EndpointDef::BulkForceDelete(_)
             | EndpointDef::Link(_)
             | EndpointDef::Custom(_) => None,
@@ -443,8 +457,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &e.common.parents,
             EndpointDef::Upsert(e) => &e.common.parents,
             EndpointDef::BulkInsert(e) => &e.common.parents,
-            EndpointDef::BulkPatch(e) => &e.common.parents,
-            EndpointDef::BulkDelete(e) => &e.common.parents,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.common.parents,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &e.common.parents,
             EndpointDef::BulkForceDelete(e) => &e.common.parents,
             EndpointDef::Paginate(e) => &e.common.parents,
             EndpointDef::CursorPaginate(e) => &e.common.parents,
@@ -468,7 +482,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => e.after_insert.has_hooks(),
             EndpointDef::Upsert(e) => e.after_upsert.has_hooks(),
             EndpointDef::BulkInsert(e) => e.after_insert.has_hooks(),
-            EndpointDef::BulkPatch(e) => e.after_patch.has_hooks(),
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => e.after_patch.has_hooks(),
             EndpointDef::Paginate(e) => e.after_query.has_hooks(),
             EndpointDef::CursorPaginate(e) => e.after_query.has_hooks(),
             EndpointDef::Search(e) => e.after_query.has_hooks(),
@@ -479,6 +493,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Delete(_)
             | EndpointDef::ForceDelete(_)
             | EndpointDef::BulkDelete(_)
+            | EndpointDef::DeleteWhere(_)
             | EndpointDef::BulkForceDelete(_)
             | EndpointDef::Link(_)
             | EndpointDef::Custom(_) => false,
@@ -491,7 +506,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => e.common.view.as_ref(),
             EndpointDef::Upsert(e) => e.common.view.as_ref(),
             EndpointDef::BulkInsert(e) => e.common.view.as_ref(),
-            EndpointDef::BulkPatch(e) => e.common.view.as_ref(),
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => e.common.view.as_ref(),
             EndpointDef::Paginate(e) => e.common.view.as_ref(),
             EndpointDef::CursorPaginate(e) => e.common.view.as_ref(),
             EndpointDef::Search(e) => e.common.view.as_ref(),
@@ -502,6 +517,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Delete(_)
             | EndpointDef::ForceDelete(_)
             | EndpointDef::BulkDelete(_)
+            | EndpointDef::DeleteWhere(_)
             | EndpointDef::BulkForceDelete(_)
             | EndpointDef::Link(_)
             | EndpointDef::Custom(_) => None,
@@ -514,7 +530,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => e.common.presenter = presenter,
             EndpointDef::Upsert(e) => e.common.presenter = presenter,
             EndpointDef::BulkInsert(e) => e.common.presenter = presenter,
-            EndpointDef::BulkPatch(e) => e.common.presenter = presenter,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => e.common.presenter = presenter,
             EndpointDef::Paginate(e) => e.common.presenter = presenter,
             EndpointDef::CursorPaginate(e) => e.common.presenter = presenter,
             EndpointDef::Search(e) => e.common.presenter = presenter,
@@ -525,6 +541,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Delete(_)
             | EndpointDef::ForceDelete(_)
             | EndpointDef::BulkDelete(_)
+            | EndpointDef::DeleteWhere(_)
             | EndpointDef::BulkForceDelete(_)
             | EndpointDef::Link(_)
             | EndpointDef::Custom(_) => {}
@@ -537,8 +554,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Insert(e) => &e.common.middleware,
             EndpointDef::Upsert(e) => &e.common.middleware,
             EndpointDef::BulkInsert(e) => &e.common.middleware,
-            EndpointDef::BulkPatch(e) => &e.common.middleware,
-            EndpointDef::BulkDelete(e) => &e.common.middleware,
+            EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.common.middleware,
+            EndpointDef::BulkDelete(e) | EndpointDef::DeleteWhere(e) => &e.common.middleware,
             EndpointDef::BulkForceDelete(e) => &e.common.middleware,
             EndpointDef::Paginate(e) => &e.common.middleware,
             EndpointDef::CursorPaginate(e) => &e.common.middleware,

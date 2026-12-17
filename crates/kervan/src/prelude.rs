@@ -8,7 +8,9 @@ pub use crate::app::{Api, AppConfig, Resource};
 pub use crate::cache::{Cache, CacheScope, MemoryStore};
 pub use crate::db::{Database, Db};
 pub use crate::documentation::{DocumentedMiddleware, RouteDocument, SecurityScheme, Shape};
-pub use crate::endpoints::{BulkEndpoint, ChangingEndpoint, Endpoint, ReadEndpoint, ScopedEndpoint, WriteEndpoint};
+pub use crate::endpoints::{
+    BulkEndpoint, ChangingEndpoint, Endpoint, FilteredEndpoint, ReadEndpoint, ScopedEndpoint, WriteEndpoint,
+};
 pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;
 pub use crate::http::{Request, Response, StatusCode, UploadedFile};

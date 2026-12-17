@@ -83,6 +83,20 @@ test("bulk writes: one request, the rows or the count back", async () => {
   );
 });
 
+test("a filtered write sends the filter as q", async () => {
+  const { fetch, calls } = fakeFetch({ status: 200, body: { data: [{ id: 3 }] } }, { status: 200, body: { deleted: 2 } });
+  const posts = createClient({ baseURL: "http://x/api", fetch }).resource("posts");
+  assert.deepEqual(await posts.where("user_id", 7).update({ published: false }), [{ id: 3 }]);
+  assert.equal(await posts.where("published", false).orWhere("user_id", 7).delete(), 2);
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${decodeURIComponent(c.url)} ${c.body}`),
+    [
+      'PATCH http://x/api/posts?q={"user_id":7} {"published":false}',
+      'DELETE http://x/api/posts?q={"published":false,"$or.user_id":7} undefined',
+    ],
+  );
+});
+
 test("upsert says whether the row was created", async () => {
   const { fetch, calls } = fakeFetch({ status: 201, body: { id: 1 } }, { status: 200, body: { id: 1 } });
   const tags = createClient({ baseURL: "http://x/api", fetch }).resource("tags");

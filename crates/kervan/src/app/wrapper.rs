@@ -232,6 +232,8 @@ async fn execute<S: Send + Sync + 'static>(
         EndpointDef::BulkPatch(cfg) => handlers::bulk_patch(ctx, cfg).await,
         EndpointDef::BulkDelete(cfg) => handlers::bulk_delete(ctx, cfg).await,
         EndpointDef::BulkForceDelete(cfg) => handlers::bulk_delete(ctx, cfg).await,
+        EndpointDef::PatchWhere(cfg) => handlers::patch_where(ctx, cfg).await,
+        EndpointDef::DeleteWhere(cfg) => handlers::delete_where(ctx, cfg).await,
         EndpointDef::Paginate(cfg) => handlers::paginate(ctx, cfg).await,
         EndpointDef::CursorPaginate(cfg) => handlers::cursor_paginate(ctx, cfg).await,
         EndpointDef::Search(cfg) => handlers::search(ctx, cfg, runtime.search.as_ref()).await,

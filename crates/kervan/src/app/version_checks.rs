@@ -85,6 +85,8 @@ fn bulk_without_if_match<S>(at: &str, endpoint: &EndpointDef<S>) -> Option<Build
         EndpointDef::BulkPatch(_) => "bulk_patch",
         EndpointDef::BulkDelete(_) => "bulk_delete",
         EndpointDef::BulkForceDelete(_) => "bulk_force_delete",
+        EndpointDef::PatchWhere(_) => "patch_where",
+        EndpointDef::DeleteWhere(_) => "delete_where",
         _ => return None,
     };
     Some(BuildError::new(
@@ -138,7 +140,7 @@ fn upkeep<S>(at: &str, column: Column, endpoint: &EndpointDef<S>, errors: &mut V
             format!("version is {name}, but patch does not touch it: a patched row would keep its old ETag."),
             "add `.touch(UPDATED_AT)` with the version column to patch.",
         ),
-        EndpointDef::BulkPatch(e) if !counts && e.touch != Some(column) => problem(
+        EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) if !counts && e.touch != Some(column) => problem(
             format!("version is {name}, but bulk_patch does not touch it: a patched row would keep its old ETag."),
             "add `.touch(UPDATED_AT)` with the version column to bulk_patch.",
         ),
@@ -156,7 +158,7 @@ fn upkeep<S>(at: &str, column: Column, endpoint: &EndpointDef<S>, errors: &mut V
         EndpointDef::Insert(e) => Some(&e.form),
         EndpointDef::Upsert(e) => Some(&e.form),
         EndpointDef::BulkInsert(e) => Some(&e.form),
-        EndpointDef::BulkPatch(e) => Some(&e.form),
+        EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => Some(&e.form),
         EndpointDef::Update(e) => Some(&e.form),
         EndpointDef::Patch(e) => Some(&e.form),
         _ => None,

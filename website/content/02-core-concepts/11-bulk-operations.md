@@ -14,6 +14,8 @@ written, or none is.
 | `posts.bulk_patch()` | `PATCH /api/posts/bulk` `{"ids": [3, 7], "set": {..}}` | `200` and `{ "data": [rows] }`, in the order of `ids` |
 | `posts.bulk_delete()` | `DELETE /api/posts/bulk` `{"ids": [3, 7]}` | `200` and `{ "deleted": 2 }` |
 | `posts.bulk_force_delete()` | `DELETE /api/posts/bulk/force` `{"ids": [3, 7]}` | `200` and `{ "deleted": 2 }` |
+| `posts.patch_where()` | `PATCH /api/posts?q={"user_id":7}` `{..}` | `200` and `{ "data": [rows] }` |
+| `posts.delete_where()` | `DELETE /api/posts?q={"published":false}` | `200` and `{ "deleted": 2 }` |
 
 They are opt-in: a resource has them only when you write the line. `bulk` is a fixed path
 segment and wins over `{id}`, so `/posts/bulk` never reaches `show`, and a text key `"bulk"`
@@ -78,6 +80,41 @@ DELETE /api/posts/bulk/force  {"ids": [3, 7]}   →  200 {"deleted": 2}
 
 Its `--explain` shows the difference from `bulk_delete`: `query.base` is `WHERE pk IN {ids}`
 with no `deleted_at IS NULL`, and `action.delete` is a real `DELETE .. WHERE pk (one per row)`.
+
+## By a filter: `patch_where` and `delete_where`
+
+Sometimes the client does not know the ids: "unpublish every post of user 7", "delete every read
+notification". Listing the rows first and then sending their ids takes two requests, and the rows
+can change in between. `patch_where` and `delete_where` take the rows a filter matches instead.
+The filter is the [`q` of reads](03-querying.md), and the path is the
+resource itself:
+
+```rust golden=src/tables/posts.rs#posts_where
+```
+
+```
+PATCH  /api/posts?q={"user_id":7}  {"published": false}   →  200 {"data": [rows]}
+DELETE /api/posts?q={"published":false}                   →  200 {"deleted": 2}
+```
+
+`patch_where` is a `bulk_patch` and `delete_where` a `bulk_delete` that pick their rows another
+way. They take the same settings and hooks, and everything else on this page holds for them: one
+transaction, the policy, the rules on every row before any write, the hooks once per row. The
+`PATCH` body is what `set` is for `bulk_patch`.
+
+- **Which rows.** `.filter(COLUMN, ops)` and `.filter_related(RELATION, COLUMN, ops)` open `q`
+  the way they do on a read. Nothing else can be filtered. The rows are the ones the filter
+  matches inside `.where_eq(..)`, the table's [row scope](../03-business-logic/09-row-scopes.md)
+  and the parent of a nested resource. Soft-deleted rows are left out.
+- **Never every row by accident.** A request without `q` must not reach the whole table. The
+  endpoint needs `.require_filter()` with at least one `.filter(..)`, or a `.where_eq(..)` that
+  every request keeps. Without one of them the app does not start (`KERVAN-E116`). With
+  `.require_filter()`, a request without `q` is `400 filter.required`.
+- **The limit counts matching rows.** `.max_items(n)` is required here too. When the filter
+  matches more than `n` rows the answer is `400 bulk.too_many` and nothing changes. No match is
+  not an error: `{"data": []}` or `{"deleted": 0}`.
+- `.filter(..)` and `.require_filter()` on `bulk_patch` or `bulk_delete`, which take ids, stop
+  the app at startup (`KERVAN-E115`).
 
 ## All or none
 
@@ -151,7 +188,8 @@ screen that sends the request needs, not a large one "to be safe". The request s
 |---|---|---|
 | 400 | `bulk.malformed` | the body is not a JSON object with `items` (or `ids`, and `set` for `bulk_patch`); also a form or multipart body, which cannot hold a list. `params.expected` shows the shape; an item that is not an object adds `params.index` |
 | 400 | `bulk.empty` | the list is empty |
-| 400 | `bulk.too_many` | more items than `.max_items(n)` (`params.max`) |
+| 400 | `bulk.too_many` | more items than `.max_items(n)`, or on `patch_where` / `delete_where` more matching rows (`params.max`) |
+| 400 | `filter.required` | `patch_where` / `delete_where` with `.require_filter()`, and the request has no `q` |
 | 400 | `bulk.id_unacceptable` | an id does not fit the primary key (`params.index`) |
 | 400 | `validation` | a field of the body (`errors`), or of one or more items (`items`) |
 | 404 | `item.not_found` | an id was not found (`params.missing`) |
@@ -174,7 +212,9 @@ A repeated id counts once. `ids` and `items` keep their order in the response.
 - **OpenAPI.** The body is a list of the item schema the single-row endpoint has, with `maxItems`
   from `.max_items(n)`. The `400` and `404` answers are documented.
 - **The JavaScript client** has `bulkInsert`, `bulkPatch`, `bulkDelete` and `bulkForceDelete`
-  ([JS client](../05-api-and-clients/05-js-client.md#bulk-writes)).
+  ([JS client](../05-api-and-clients/05-js-client.md#bulk-writes)), and for the filtered ones
+  `.where(..).update(..)` and `.where(..).delete()`
+  ([JS client](../05-api-and-clients/05-js-client.md#filtered-writes)).
 
 ## `--explain`
 

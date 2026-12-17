@@ -39,13 +39,16 @@ export async function allowed() {
   const flag: boolean | undefined = published[0]?.published;
   const deleted: number = await posts.bulkDelete([1, 2]);
   const purged: number = await posts.bulkForceDelete([1, 2]);
+  const unpublished = await posts.where("user_id", 7).update({ published: false });
+  const stillOne: boolean | undefined = unpublished[0]?.published;
+  const removed: number = await posts.where("published", false).delete();
 
   const tag = await api.resource("tags").upsert({ name: "rust" });
   const created201: boolean = tag.created;
 
   const nested: Page<Api["users.posts"]["paginate"]["row"]> = await api.resource("users").item(1).resource("posts").paginate();
   await api.resource("users").item(1).resource("posts").insert({ title: "t", body: "b" });
-  return [title, author, parts, id, created201, nested, importedEmail, flag, deleted];
+  return [title, author, parts, id, created201, nested, importedEmail, flag, deleted, purged, stillOne, removed];
 }
 
 export async function refused() {
@@ -79,6 +82,12 @@ export async function refused() {
   posts.bulkForceDelete(["1"]);
   // @ts-expect-error: users has no bulk_force_delete
   api.resource("users").bulkForceDelete([1]);
+  // @ts-expect-error: patch_where of posts may set only `published`
+  posts.where("user_id", 7).update({ title: "x" });
+  // @ts-expect-error: `title` is not a filter of patch_where / delete_where
+  posts.where("title", "x").delete();
+  // @ts-expect-error: users has no patch_where or delete_where
+  api.resource("users").where("id", 1);
   // @ts-expect-error: posts has no bulk_insert
   posts.bulkInsert([]);
   // @ts-expect-error: every imported user needs an email

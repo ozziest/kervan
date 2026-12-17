@@ -1603,6 +1603,23 @@ try {
 }
 ```
 
+Filtered writes (`patch_where`, `delete_where`, 6.17): start with any `where` method on the
+resource, end with `.update(body)` (the rows) or `.delete()` (how many). The filter is sent as
+`q`; the types allow only the filters those endpoints open.
+
+```ts golden=client/example.ts#client_where
+// The rows a filter matches: the same `where` methods as a read, then `.update` or `.delete`.
+const unpublished = await api
+  .resource("posts")
+  .where("user_id", 7)
+  .update({ published: false }); // PATCH /api/posts?q={"user_id":7} → the rows
+const removed = await api
+  .resource("posts")
+  .where("published", false)
+  .delete(); // DELETE /api/posts?q={"published":false} → how many (soft)
+// More matching rows than the endpoint's max_items: `bulk.too_many`, nothing written.
+```
+
 - `bulkInsert(items)` → the rows in the order of `items`; `bulkPatch(ids, set)` → the rows in
   the order of `ids`; `bulkDelete(ids)` and `bulkForceDelete(ids)` → how many were deleted. They
   exist only where the API has `bulk_insert` / `bulk_patch` / `bulk_delete` /
@@ -2258,6 +2275,62 @@ DELETE /api/posts/bulk/force  {"ids": [3, 7]}                                   
 - OpenAPI: `requestBody` is the list (`minItems`, `maxItems` from `.max_items(n)`) of the item
   schema the single-row endpoint has; the `400` lists `BulkValidationErrors` (`items`), and
   `bulk_patch` / `bulk_delete` / `bulk_force_delete` document the `404` with `params.missing`.
+
+#### Filtered writes: `patch_where`, `delete_where`
+
+The same bulk flow, but the client picks the rows with a filter (`?q=`, the syntax of reads,
+6.4) instead of a list of ids: "unpublish every post of user 7", "delete every read
+notification". The path is the resource itself: `PATCH /{path}` and `DELETE /{path}`.
+
+```rust golden=src/tables/posts.rs#posts_where
+// PATCH /posts?q={"user_id":7} {"published": false}: unpublish every post of user 7.
+// DELETE /posts?q={"published":false}: soft-delete every unpublished post.
+// The client must send a filter, and only on these columns. Admins only; more than 100
+// matching posts is a 400 and nothing changes.
+posts
+    .patch_where()
+    .with(admin_only)
+    .filter(USER_ID, [Op::Eq])
+    .filter(PUBLISHED, [Op::Eq])
+    .require_filter()
+    .max_items(100)
+    .fillable([PUBLISHED])
+    .touch(UPDATED_AT)
+    .sync_search(&POSTS_INDEX);
+posts
+    .delete_where()
+    .with(admin_only)
+    .filter(USER_ID, [Op::Eq])
+    .filter(PUBLISHED, [Op::Eq])
+    .require_filter()
+    .max_items(100)
+    .sync_search(&POSTS_INDEX);
+```
+
+```
+PATCH  /api/posts?q={"user_id":7}  {"published": false}     200 {"data": [row, row]}
+DELETE /api/posts?q={"published":false}                     200 {"deleted": 2}
+```
+
+- `patch_where()` returns `BulkPatch`, `delete_where()` returns `BulkDelete`: the same config
+  types, hooks (`before_patch`, `before_delete`, ..), rules, policy, cache and search settings as
+  `bulk_patch` / `bulk_delete`. The `PATCH` body is what `set` is there: the fields to write.
+- **Which rows**: `.filter(COLUMN, ops)` and `.filter_related(RELATION, COLUMN, ops)` open `?q=`
+  as on a read (`FilteredEndpoint` trait, in the prelude). The rows are the ones the filter
+  matches inside `.where_eq(..)`, the table's `api.scope(..)`, the `.under(..)` parent, and
+  without soft-deleted rows. A filter on a related table works like on reads.
+- **Never every row by accident** (`KERVAN-E116`): the endpoint needs `.require_filter()` with
+  at least one `.filter(..)` (a request without `q` is `400 filter.required`), or a
+  `.where_eq(..)` that every request keeps. `.filter(..)` / `.require_filter()` on `bulk_patch` /
+  `bulk_delete`, which take ids, is `KERVAN-E115`.
+- **The limit counts matching rows**: `.max_items(n)` or `.unlimited("why")` (`KERVAN-E107`).
+  When the filter matches more than `n` rows: `400 bulk.too_many` (`params.max`), nothing
+  written. No match is not an error: `{"data": []}` / `{"deleted": 0}`.
+- Then all as in `bulk_patch` / `bulk_delete`: one transaction, the policy for every row before
+  any write, the rules on every row before any write (`400 validation` with `items` keyed by id),
+  hooks once per row, one statement per row. `delete_where` soft-deletes with `.soft_delete(..)`.
+- JS client: start with a `where` method on the resource and end with `.update(body)` or
+  `.delete()` (6.12).
 - Testing: `client.delete_json("/api/posts/bulk", json!({ "ids": [1, 2] }))` sends a `DELETE`
   with a body.
 
@@ -3586,7 +3659,7 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | bad `fields` / `sort` | `400 fields.unknown`, `fields.not_allowed`, `sort.unknown`, `sort.not_allowed`, `sort.duplicate` |
 | bad `q` | `400 filter.*`: `syntax`, `shape`, `empty_group`, `too_deep`, `too_many`, `ambiguous`, `field_name`, `unknown`, `not_allowed`, `unknown_operator`, `null_operator`, `operator_not_allowed`, `in_values`, `between_values`, `like_text`, `binary`, `value` |
 | bad `with` | `400 include.syntax`, `include.unknown`, `include.field_not_allowed`, `include.duplicate` |
-| bulk body (6.17) | `400 bulk.malformed` (`expected`, `index`), `bulk.empty`, `bulk.too_many` (`max`), `bulk.id_unacceptable` (`index`); `400 validation` with `items` (per item index or id); `404 item.not_found` with `missing` (the ids not found) |
+| bulk body (6.17) | `400 bulk.malformed` (`expected`, `index`), `bulk.empty`, `bulk.too_many` (`max`; on `patch_where` / `delete_where`: the filter matches more rows), `filter.required` (`patch_where` / `delete_where` with `.require_filter()` and no `q`), `bulk.id_unacceptable` (`index`); `400 validation` with `items` (per item index or id); `404 item.not_found` with `missing` (the ids not found) |
 | attach / sync body | `400 link.ids` (not `{"ids": [..]}` of key values), `400 link.too_many` (`max`), `400 validation` with `reference` on `ids` (a row that does not exist or the client may not see) |
 | bad search | `400 search.text_required`, `search.text_too_long`, `search.too_far`; `503 search.unavailable` |
 | invalid JSON / non-object / bad form or multipart body | `400 body.not_json`, `body.not_object`, `body.not_utf8`, `body.duplicate_field`, `multipart.invalid`, `multipart.too_many_files` |
@@ -3680,6 +3753,8 @@ Every error body is `{"code": "..", "message": "..", "params": {..}}`; validatio
 | KERVAN-E112 | actor: two `api.actor(..)` calls, a policy whose actor type has no `api.actor(..)`, or a type different from the loader's (6.19) |
 | KERVAN-E113 | two policies for one table; `.skip_policy(..)` on an endpoint that writes nothing, on a table without a policy, or with an empty reason |
 | KERVAN-E114 | `.can(..)` on a table without a policy, or with an action the policy has no rule for |
+| KERVAN-E115 | `.filter(..)` / `.require_filter()` on `bulk_patch` or `bulk_delete` (they take ids) |
+| KERVAN-E116 | `patch_where` / `delete_where` without `.require_filter()` + `.filter(..)` and without `.where_eq(..)`: a request without `q` would reach every row |
 | KERVAN-E065 | MCP tokens: a scope without `mcp_auth`, `mcp_auth` without profiles, a `public_url` or authorization server that is not https (or has a path), no authorization server |
 
 ## 10.1 Database URLs and TLS
@@ -3804,6 +3879,8 @@ These are planned but not built:
 | reading `X-Forwarded-For` by hand (`req.header(..)`) for a limit or a log | a client writes any address there | `req.client_ip()` with `AppConfig::client_ip` set |
 | a loop of 100 `POST /users` from the client for an import | 100 requests, half may succeed, rate limits hit | `users.bulk_insert().max_items(100)` (6.17) |
 | `bulk_delete()` without `.max_items(n)` | `KERVAN-E107` at startup | `.max_items(n)` or `.unlimited("why")` |
+| listing rows, then sending their ids to `bulk_delete` to delete "every read notification" | two requests, rows change in between | `delete_where().filter(..).require_filter()` (6.17) |
+| `delete_where()` with only `.filter(..)` | `KERVAN-E116` at startup: no `q` would reach every row | add `.require_filter()` or a `.where_eq(..)` |
 | `bulk_force_delete()` on a resource without `soft_delete` | `KERVAN-E013` at startup | `bulk_delete()` already deletes for real there |
 | mail in `after_insert_event` | sent even when the request rolls back | `after_commit_event` |
 | rule on a non-fillable column | `KERVAN-E011` at startup | add it to fillable or drop the rule |

@@ -107,6 +107,25 @@ written, or none.
 - Bulk rows carry no ETag (`etagOf` gives `undefined`). Read a row with `show` before a
   conditional write.
 
+## Filtered writes
+
+Where the API has [`patch_where` or `delete_where`](../02-core-concepts/11-bulk-operations.md#by-a-filter-patch_where-and-delete_where),
+start with any `where` method on the resource and end with `.update(body)` or `.delete()`. The
+filter is built like a read's and sent as `q`.
+
+```ts golden=client/example.ts#client_where
+```
+
+| Call | Request | Resolves to |
+|---|---|---|
+| `.where(..).update(body)` | `PATCH /{path}?q=..` with the body | the updated rows |
+| `.where(..).delete()` | `DELETE /{path}?q=..` | how many rows were deleted (soft-deleted, with soft delete) |
+
+- With generated types only the filters those endpoints open are accepted, and the body only
+  their fillable fields. A resource without them has no `where` method of its own.
+- More matching rows than the endpoint's `max_items` rejects with `bulk.too_many`, and a missing
+  filter with `filter.required`. Nothing is written in either case.
+
 ## Concurrent edits
 
 On a resource with `.version(..)`, a write that would overwrite someone else's change is refused.

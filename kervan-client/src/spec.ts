@@ -63,6 +63,10 @@ export interface ResourceSpec {
   bulkPatch?: WriteSpec;
   bulkDelete?: true;
   bulkForceDelete?: true;
+  /** `patch_where`: `body` is what is written, `filter` what `q` may hold. */
+  patchWhere?: WriteSpec & { filter: FilterSpec };
+  /** `delete_where`: `filter` is what `q` may hold. */
+  deleteWhere?: { filter: FilterSpec };
 }
 
 /** Resource names (`users`, `users.posts`) to their endpoints. */
@@ -104,6 +108,8 @@ export type UntypedApi = {
     bulkPatch: AnyWrite;
     bulkDelete: true;
     bulkForceDelete: true;
+    patchWhere: AnyWrite & { filter: AnyFilter };
+    deleteWhere: { filter: AnyFilter };
   };
 };
 

@@ -14,6 +14,10 @@ pub enum EndpointKind {
     BulkDelete,
     /// `DELETE /{path}/bulk/force` `{"ids": [..]}`: many real deletes, soft-deleted rows included, all or none.
     BulkForceDelete,
+    /// `PATCH /{path}?q=..` `{..}`: the same fields on every row the filter matches, all or none.
+    PatchWhere,
+    /// `DELETE /{path}?q=..`: deletes every row the filter matches, all or none.
+    DeleteWhere,
     Paginate,
     CursorPaginate,
     /// `GET /{path}/search?text=..`: rows found by the search engine.
@@ -43,6 +47,8 @@ impl EndpointKind {
             EndpointKind::BulkPatch => "bulk_patch",
             EndpointKind::BulkDelete => "bulk_delete",
             EndpointKind::BulkForceDelete => "bulk_force_delete",
+            EndpointKind::PatchWhere => "patch_where",
+            EndpointKind::DeleteWhere => "delete_where",
             EndpointKind::Paginate => "paginate",
             EndpointKind::CursorPaginate => "cursor_paginate",
             EndpointKind::Search => "search",

@@ -1481,6 +1481,338 @@
           },
           {}
         ]
+      },
+      "patch": {
+        "operationId": "posts.patch_where",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language of messages, from: en, tr (default en). Sent back as `Content-Language`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "JSON filter. Allowed: user_id: = · published: =. An object joins its keys with AND (`$or.` prefix: OR); an array holds groups, joined by the first key's prefix. AND and OR may not be mixed on one level. Like operators take `*` as the wildcard. At most 6 levels and 40 conditions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts.patch_where.filter"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The updated items, by primary key.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts.patch_where.result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A bad request (`bulk.malformed`, `bulk.empty`, `bulk.id_unacceptable` ..), validation errors of the fields (`errors`), or of the items (`items`). More than 100 items is `bulk.too_many`.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrors"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BulkValidationErrors"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error (details are only in the server log).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin token is missing or wrong.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/posts.patch_where.set"
+              }
+            }
+          }
+        },
+        "summary": "Patch the posts items a filter matches",
+        "description": "The table's policy decides who may update here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nWrites the fields of the body to every item the filter `q` matches, in one transaction, all or none. The rules check each stored item with the body on top; when any fails, nothing is written and the 400 lists the failing items by id.\n\n`q` is required: a request without a filter is `400 filter.required`.\n\nWhen the filter matches more than 100 items, nothing is written and the answer is `400 bulk.too_many`.\n\nSoft-deleted items are left out.\n\n`updated_at` is set to the current time.",
+        "security": [
+          {
+            "auth": [],
+            "adminToken": []
+          },
+          {
+            "adminToken": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "posts.delete_where",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language of messages, from: en, tr (default en). Sent back as `Content-Language`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "JSON filter. Allowed: user_id: = · published: =. An object joins its keys with AND (`$or.` prefix: OR); an array holds groups, joined by the first key's prefix. AND and OR may not be mixed on one level. Like operators take `*` as the wildcard. At most 6 levels and 40 conditions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts.delete_where.filter"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "The policy does not allow this write. From a site the API does not trust (`auth.csrf`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "How many items were deleted.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts.delete_where.result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A bad request (`bulk.malformed`, `bulk.empty`, `bulk.id_unacceptable` ..), validation errors of the fields (`errors`), or of the items (`items`). More than 100 items is `bulk.too_many`.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrors"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BulkValidationErrors"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error (details are only in the server log).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin token is missing or wrong.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "posts"
+        ],
+        "summary": "Soft delete the posts items a filter matches",
+        "description": "The table's policy decides who may delete here: a refusal is `403` with code `authorization.denied` (`params.reason`, `params.action`, and `params.column` for a column rule).\n\nSoft deletes every item the filter `q` matches (sets `deleted_at` to the current time), in one transaction, all or none.\n\n`q` is required: a request without a filter is `400 filter.required`.\n\nWhen the filter matches more than 100 items, nothing is written and the answer is `400 bulk.too_many`.\n\nSoft-deleted items are left out.",
+        "security": [
+          {
+            "auth": [],
+            "adminToken": []
+          },
+          {
+            "adminToken": []
+          }
+        ]
       }
     },
     "/api/posts/search": {
@@ -7704,6 +8036,92 @@
           "deleted": {
             "type": "integer",
             "minimum": 1,
+            "description": "How many items were deleted."
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "posts.patch_where.filter": {
+        "oneOf": [
+          {
+            "type": "object",
+            "minProperties": 1,
+            "patternProperties": {
+              "^(\\$(or|and)\\.)?user_id$": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "^(\\$(or|and)\\.)?published$": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/posts.patch_where.filter"
+            }
+          }
+        ]
+      },
+      "posts.patch_where.set": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "description": "Keys that are not fillable are dropped."
+      },
+      "posts.patch_where.result": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/posts"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "posts.delete_where.filter": {
+        "oneOf": [
+          {
+            "type": "object",
+            "minProperties": 1,
+            "patternProperties": {
+              "^(\\$(or|and)\\.)?user_id$": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "^(\\$(or|and)\\.)?published$": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/posts.delete_where.filter"
+            }
+          }
+        ]
+      },
+      "posts.delete_where.result": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "minimum": 0,
             "description": "How many items were deleted."
           }
         },

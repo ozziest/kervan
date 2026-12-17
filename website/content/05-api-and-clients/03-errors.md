@@ -98,7 +98,8 @@ custom rule's own key.
 | 400 | `include.duplicate` | a relation asked for twice | `relation` |
 | 400 | `bulk.malformed` | a bulk body that is not the JSON object the endpoint reads (`{"items": [..]}`, `{"ids": [..], "set": {..}}`, `{"ids": [..]}`), or an item that is not an object | `expected`, `index` |
 | 400 | `bulk.empty` | a bulk body with an empty list | |
-| 400 | `bulk.too_many` | more items than the endpoint's `.max_items(n)` | `max` |
+| 400 | `bulk.too_many` | more items than the endpoint's `.max_items(n)`, or on `patch_where` / `delete_where` more rows match the filter | `max` |
+| 400 | `filter.required` | `patch_where` / `delete_where` with `.require_filter()`, and no `q` | |
 | 400 | `bulk.id_unacceptable` | an id in `ids` that does not fit the primary key | `index` |
 | 400 | `link.ids` | an attach, detach or sync body without an `ids` array of keys | |
 | 400 | `link.too_many` | more ids than the endpoint's `.max_ids(n)` | `max` |
@@ -229,3 +230,5 @@ the place it comes from and what to change. Nothing is served until the list is 
 | `KERVAN-E112` | the actor: two `api.actor(..)` calls, a policy that needs an actor with no `api.actor(..)`, or a policy whose actor type is not the loader's |
 | `KERVAN-E113` | two policies for one table; `.skip_policy(..)` on an endpoint that writes nothing, on a table without a policy, or with an empty reason |
 | `KERVAN-E114` | `.can(..)` on a table without a policy, or with an action the policy has no rule for |
+| `KERVAN-E115` | `.filter(..)` or `.require_filter()` on `bulk_patch` / `bulk_delete`, which take ids |
+| `KERVAN-E116` | `patch_where` / `delete_where` that a request without `q` would run on every row: add `.require_filter()` with a `.filter(..)`, or a `.where_eq(..)` |

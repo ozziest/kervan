@@ -79,15 +79,21 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
             }
             errors.extend(bulk_limit(at, &e.limit));
         }
-        EndpointDef::BulkPatch(e) => {
+        EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => {
             form(at, table, &e.form, &mut errors);
             references(at, table, &e.references, &mut errors);
             if let Some(column) = e.touch {
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
             errors.extend(bulk_limit(at, &e.limit));
+            let filtered = matches!(endpoint, EndpointDef::PatchWhere(_));
+            errors.extend(filtered_rows(at, filtered, &e.select, &e.common.scope));
         }
-        EndpointDef::BulkDelete(e) | EndpointDef::BulkForceDelete(e) => errors.extend(bulk_limit(at, &e.limit)),
+        EndpointDef::BulkDelete(e) | EndpointDef::BulkForceDelete(e) | EndpointDef::DeleteWhere(e) => {
+            errors.extend(bulk_limit(at, &e.limit));
+            let filtered = matches!(endpoint, EndpointDef::DeleteWhere(_));
+            errors.extend(filtered_rows(at, filtered, &e.select, &e.common.scope));
+        }
         EndpointDef::Update(e) => {
             form(at, table, &e.form, &mut errors);
             references(at, table, &e.references, &mut errors);
@@ -152,6 +158,36 @@ fn bulk_limit(at: &str, limit: &crate::endpoints::BulkLimit) -> Option<BuildErro
     Some(BuildError::new("KERVAN-E107", at, problem, fix))
 }
 
+/// KERVAN-E115: `.filter` / `.require_filter` on `bulk_patch` or `bulk_delete`, which take ids.
+/// KERVAN-E116: `patch_where` / `delete_where` that a request without `?q=` would run on every row.
+fn filtered_rows(
+    at: &str,
+    filtered: bool,
+    rules: &crate::endpoints::WhereRules,
+    scope: &[(Column, serde_json::Value)],
+) -> Option<BuildError> {
+    let opened = rules.query.filters.is_some() || rules.require_filter;
+    if !filtered {
+        return opened.then(|| {
+            BuildError::new(
+                "KERVAN-E115",
+                at,
+                "`.filter` or `.require_filter` on an endpoint that takes ids: the client sends the rows in `ids`.",
+                "remove them, or use `patch_where()` / `delete_where()` to pick rows with `?q=`.",
+            )
+        });
+    }
+    let safe = (rules.require_filter && rules.query.filters.is_some()) || !scope.is_empty();
+    (!safe).then(|| {
+        BuildError::new(
+            "KERVAN-E116",
+            at,
+            "a request without `?q=` would reach every row of the table.",
+            "add `.filter(..)` with `.require_filter()`, or a `.where_eq(..)` that every request keeps.",
+        )
+    })
+}
+
 /// KERVAN-E080: a cursor_paginate endpoint without `.order([..])`.
 /// KERVAN-E082: an order or sortable column a cursor cannot hold (JSON, binary).
 fn cursor_order(at: &str, table: &Table, rules: &QueryRules, errors: &mut Vec<BuildError>) {
@@ -194,7 +230,7 @@ pub(crate) fn secrets(
         EndpointDef::Insert(e) => &e.form,
         EndpointDef::Upsert(e) => &e.form,
         EndpointDef::BulkInsert(e) => &e.form,
-        EndpointDef::BulkPatch(e) => &e.form,
+        EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.form,
         EndpointDef::Update(e) => &e.form,
         EndpointDef::Patch(e) => &e.form,
         _ => return Vec::new(),
@@ -463,7 +499,7 @@ pub(crate) fn link_not_writable<S>(at: &str, endpoint: &EndpointDef<S>, parents:
         EndpointDef::Insert(e) => &e.form,
         EndpointDef::Upsert(e) => &e.form,
         EndpointDef::BulkInsert(e) => &e.form,
-        EndpointDef::BulkPatch(e) => &e.form,
+        EndpointDef::BulkPatch(e) | EndpointDef::PatchWhere(e) => &e.form,
         EndpointDef::Update(e) => &e.form,
         EndpointDef::Patch(e) => &e.form,
         _ => return None,

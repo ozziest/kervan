@@ -149,6 +149,25 @@ try {
 - `error.items` is keyed by the item's index in `items`, or by its id for `bulkPatch`.
 - Bulk rows carry no `ETag`: `etagOf(row)` is `undefined` for them.
 
+## Filtered writes
+
+Where the API has `patch_where` or `delete_where`, start with any `where` method on the resource
+and end with `.update(body)` or `.delete()`. The filter is built like a read's and sent as `q`.
+
+```ts
+// PATCH /api/posts?q={"user_id":7} {"published": false} → the updated rows
+const unpublished = await api.resource("posts").where("user_id", 7).update({ published: false });
+
+// DELETE /api/posts?q={"published":false} → how many were deleted (soft-deleted, if the
+// resource has soft delete)
+const removed = await api.resource("posts").where("published", false).delete();
+```
+
+- With generated types only the filters those endpoints open are accepted, and the body only
+  their fillable fields. A resource without them has no `where` method of its own.
+- More matching rows than the endpoint's `max_items` rejects with `bulk.too_many`; a missing
+  filter with `filter.required`. Nothing is written in either case.
+
 ## Concurrent edits
 
 On a resource with `.version(..)`, a write that would overwrite someone else's change is refused.

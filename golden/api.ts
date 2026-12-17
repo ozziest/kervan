@@ -255,6 +255,17 @@ export interface Schemas {
     deleted: number;
   };
   /** Keys that are not fillable are dropped. */
+  "posts.patch_where.set": {
+    published?: boolean;
+  };
+  "posts.patch_where.result": {
+    data: Schemas["posts"][];
+  };
+  "posts.delete_where.result": {
+    /** How many items were deleted. */
+    deleted: number;
+  };
+  /** Keys that are not fillable are dropped. */
   "users.posts.insert.body": {
     /** Rules: required, min(3), max(200). */
     title: string;
@@ -359,6 +370,20 @@ export type Api = {
         "tags.name": { "=": string; in: string; };
       };
       trashed: false;
+    };
+    patchWhere: {
+      body: Schemas["posts.patch_where.set"];
+      row: Schemas["posts"];
+      filter: {
+        "user_id": { "=": number; };
+        "published": { "=": boolean; };
+      };
+    };
+    deleteWhere: {
+      filter: {
+        "user_id": { "=": number; };
+        "published": { "=": boolean; };
+      };
     };
     search: {
       row: Schemas["posts.with_author.partial"] & {

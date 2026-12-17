@@ -77,8 +77,9 @@ pub use context::{
 pub use db::{Database, Db};
 pub use endpoints::ChangingEndpoint;
 pub use endpoints::{
-    BulkDelete, BulkEndpoint, BulkInsert, BulkPatch, CursorPaginate, Delete, Endpoint, ForceDelete, Insert, Link,
-    LinkAction, ListAll, Paginate, Patch, ReadEndpoint, ScopedEndpoint, Search, Show, Update, WriteEndpoint,
+    BulkDelete, BulkEndpoint, BulkInsert, BulkPatch, CursorPaginate, Delete, Endpoint, FilteredEndpoint, ForceDelete,
+    Insert, Link, LinkAction, ListAll, Paginate, Patch, ReadEndpoint, ScopedEndpoint, Search, Show, Update,
+    WriteEndpoint,
 };
 pub use error::{ApiError, BuildError, BuildErrors, Error, Halt, HookResult, TaskResult};
 pub use http::{ClientIp, ClientIpSource};

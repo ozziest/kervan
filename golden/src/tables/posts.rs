@@ -183,6 +183,31 @@ pub fn posts(api: &mut Api) {
         .max_items(100)
         .sync_search(&POSTS_INDEX);
     // docs:end posts_bulk
+
+    // docs:start posts_where
+    // PATCH /posts?q={"user_id":7} {"published": false}: unpublish every post of user 7.
+    // DELETE /posts?q={"published":false}: soft-delete every unpublished post.
+    // The client must send a filter, and only on these columns. Admins only; more than 100
+    // matching posts is a 400 and nothing changes.
+    posts
+        .patch_where()
+        .with(admin_only)
+        .filter(USER_ID, [Op::Eq])
+        .filter(PUBLISHED, [Op::Eq])
+        .require_filter()
+        .max_items(100)
+        .fillable([PUBLISHED])
+        .touch(UPDATED_AT)
+        .sync_search(&POSTS_INDEX);
+    posts
+        .delete_where()
+        .with(admin_only)
+        .filter(USER_ID, [Op::Eq])
+        .filter(PUBLISHED, [Op::Eq])
+        .require_filter()
+        .max_items(100)
+        .sync_search(&POSTS_INDEX);
+    // docs:end posts_where
 }
 
 /// The posts table published a second time, under its author. `.under(..)` is what nests it,

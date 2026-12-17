@@ -16,6 +16,8 @@ use crate::hooks::{Event, Hook, Slot};
 pub struct BulkDelete<S> {
     pub(crate) common: EndpointCommon<S, AfterDelete<S>>,
     pub(crate) limit: BulkLimit,
+    /// `delete_where` / `patch_where`: the rows come from `?q=`, not from ids.
+    pub(crate) select: super::WhereRules,
     pub(crate) before_delete: Slot<BeforeDelete<S>>,
     pub(crate) after_delete: Slot<AfterDelete<S>>,
     /// `true` for bulk_force_delete: finds soft-deleted rows and always runs a real DELETE.
@@ -27,6 +29,7 @@ pub(crate) fn bulk_delete<S: Send + Sync + 'static>(force: bool) -> BulkDelete<S
     BulkDelete {
         common: EndpointCommon { transaction: true, ..EndpointCommon::default() },
         limit: BulkLimit::default(),
+        select: super::WhereRules::default(),
         before_delete: Slot::new("before_delete"),
         after_delete: Slot::new("after_delete"),
         force,
@@ -76,3 +79,9 @@ impl<S: Send + Sync + 'static> BulkEndpoint for BulkDelete<S> {
 impl<S: Send + Sync + 'static> super::ScopedEndpoint for BulkDelete<S> {}
 
 impl<S: Send + Sync + 'static> super::ChangingEndpoint for BulkDelete<S> {}
+
+impl<S: Send + Sync + 'static> super::FilteredEndpoint for BulkDelete<S> {
+    fn where_rules_mut(&mut self) -> &mut super::WhereRules {
+        &mut self.select
+    }
+}

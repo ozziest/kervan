@@ -22,6 +22,8 @@ const ENDPOINTS: Record<string, string> = {
   bulk_patch: "bulkPatch",
   bulk_delete: "bulkDelete",
   bulk_force_delete: "bulkForceDelete",
+  patch_where: "patchWhere",
+  delete_where: "deleteWhere",
 };
 
 interface Resource {
@@ -85,6 +87,8 @@ function spec(doc: JsonObject, operation: JsonObject, endpoint: string): string 
   if (endpoint === "delete" || endpoint === "forceDelete" || endpoint === "bulkDelete" || endpoint === "bulkForceDelete")
     return "true";
   if (endpoint === "bulkInsert" || endpoint === "bulkPatch") return bulk(doc, operation, endpoint);
+  if (endpoint === "deleteWhere") return `{\n      filter: ${qFilter(doc, operation)};\n    }`;
+  if (endpoint === "patchWhere") return patchWhere(doc, operation);
   if (["paginate", "cursor", "search", "all", "show"].includes(endpoint)) return read(doc, operation, endpoint);
   return write(operation, endpoint);
 }
@@ -109,18 +113,12 @@ function read(doc: JsonObject, operation: JsonObject, endpoint: string): string 
         .map(quote),
     );
   };
-  const reference = at(param("q"), "content", "application/json", "schema", "$ref");
-  const prefix = "#/components/schemas/";
-  const q =
-    typeof reference === "string" && reference.startsWith(prefix)
-      ? at(doc, "components", "schemas", reference.slice(prefix.length))
-      : undefined;
   return (
     `{\n      row: ${row === undefined ? "unknown" : ts(row, 3)};\n` +
     `      fields: ${names("fields", false)};\n` +
     `      sort: ${names("sort", true)};\n` +
     `      with: ${names("with", false)};\n` +
-    `      filter: ${filter(q, 3)};\n` +
+    `      filter: ${qFilter(doc, operation)};\n` +
     `      trashed: ${param("trashed") !== undefined};\n    }`
   );
 }
@@ -143,6 +141,23 @@ function bulk(doc: JsonObject, operation: JsonObject, endpoint: string): string 
   return (
     `{\n      body: ${item === undefined ? "{}" : ts(item, 3)};\n` +
     `      row: ${row === undefined ? "unknown" : ts(row, 3)};\n    }`
+  );
+}
+
+/** The filter type of the operation's `q` parameter (`never` when it has none). */
+function qFilter(doc: JsonObject, operation: JsonObject): string {
+  const q = parameters(operation).find((p) => p["name"] === "q");
+  return filter(resolve(doc, at(q, "content", "application/json", "schema")), 3);
+}
+
+/** patch_where: the body is what is written, the answer `{ data: [row] }`. */
+function patchWhere(doc: JsonObject, operation: JsonObject): string {
+  const body = at(operation, "requestBody", "content", "application/json", "schema");
+  const row = at(resolve(doc, response(operation, "200")), "properties", "data", "items");
+  return (
+    `{\n      body: ${body === undefined ? "{}" : ts(body, 3)};\n` +
+    `      row: ${row === undefined ? "unknown" : ts(row, 3)};\n` +
+    `      filter: ${qFilter(doc, operation)};\n    }`
   );
 }
 

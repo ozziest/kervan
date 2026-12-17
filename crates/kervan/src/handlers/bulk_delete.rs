@@ -45,7 +45,17 @@ pub async fn bulk_delete<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Bu
         &cfg.common.row_scopes,
     )
     .await?;
+    delete_rows(ctx, cfg, rows).await
+}
 
+/// Policy, hooks and the DELETE for every row of `rows` (found by ids or by a filter), then the
+/// `{"deleted": n}` answer. Shared by `bulk_delete` and `delete_where`.
+pub(crate) async fn delete_rows<S: Send + Sync + 'static>(
+    ctx: ResourceCtx<S>,
+    cfg: &BulkDelete<S>,
+    rows: Vec<crate::record::Record>,
+) -> Result<Outcome, Halt> {
+    let table = ctx.endpoint.table;
     // The policy first, for every row: one refused row deletes nothing.
     for row in &rows {
         cfg.common
