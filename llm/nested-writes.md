@@ -118,7 +118,11 @@ fn notes_nested() -> Nested {
 /// The body value arrives as `Vec<String>` (anything else is a 400 on `notes`); each text is one
 /// row to create. The rows then get the rules above and the notes policy, like a client's.
 async fn notes_from_texts(mut ctx: NestedInput<Vec<String>>) -> HookResult<NestedInput<Vec<String>>> {
-    let rows = ctx.body.iter().map(|text| Record::new().with(notes::BODY, text.as_str())).collect();
+    let rows = ctx
+        .body
+        .iter()
+        .map(|text| Record::new().with(notes::BODY, text.as_str()))
+        .collect();
     ctx.create(rows);
     Ok(ctx)
 }

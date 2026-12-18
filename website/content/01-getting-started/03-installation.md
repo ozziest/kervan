@@ -34,7 +34,7 @@ kervan new my-api
 
 `kervan new` writes a project skeleton that compiles, and refuses to write into a folder that is
 not empty. The project depends on `kervan` from crates.io, at the same version as the command
-(`kervan = "0.0.6"` in its `Cargo.toml`). Keep the two versions equal: after `cargo install
+(`kervan = "0.0.7"` in its `Cargo.toml`). Keep the two versions equal: after `cargo install
 kervan-cli` installs a newer command, raise the version in `Cargo.toml` too. The command prints
 the next steps:
 
@@ -60,7 +60,7 @@ SQLite and PostgreSQL work out of the box. MySQL 8.0+ and MariaDB 10.6+ need the
 feature, in your project's `Cargo.toml` and in the command (`--features mysql` above):
 
 ```toml title=Cargo.toml
-kervan = { version = "0.0.6", features = ["mysql"] }
+kervan = { version = "0.0.7", features = ["mysql"] }
 ```
 
 Ask for TLS in the URL of a database on another machine:

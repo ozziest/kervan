@@ -1,6 +1,6 @@
 # Kervan: Guide for LLM Agents
 
-Kervan version: 0.0.6
+Kervan version: 0.0.7
 
 This guide belongs to that version of the `kervan` crate, and it ships inside it: this file and
 the `llm/` folder next to it. If you are reading it anywhere else (a project's root, a website,
